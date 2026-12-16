@@ -1,0 +1,16 @@
+.gradle/
+build/
+/local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+*.jks
+keystore.properties
+.kotlin/
+# Dữ liệu tài chính thật — không đưa vào git (kho có thể được đẩy lên GitHub để phát hành APK)
+finance_assist_records.xlsx
+*.apk

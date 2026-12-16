@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "_comment": "Quy tắc bổ sung (không cần sửa code). Regex chạy trên văn bản đã bỏ dấu, không phân biệt hoa thường. Nhóm: amount (bắt buộc), sign, time, acc, name, msg. Quy tắc cùng bankId với parser có sẵn sẽ ghi đè parser đó.",
+  "rules": [
+    {
+      "bankId": "vpbank",
+      "displayName": "VPBank",
+      "packageNames": ["com.vnpay.vpbankonline", "com.vpbank.neo"],
+      "smsSenders": ["VPBank"],
+      "keywords": ["gd:"],
+      "amountPattern": "GD:\\s*(?<sign>[+\\-−])\\s*(?<amount>\\d{1,3}(?:[.,]\\d{3})+|\\d+)\\s*VND",
+      "timePattern": "(?<time>\\d{2}/\\d{2}/\\d{4}\\s+\\d{2}:\\d{2})",
+      "timeFormats": ["dd/MM/yyyy HH:mm"],
+      "accountPattern": "TK\\s*(?<acc>[\\dxX*]+)",
+      "messagePattern": "ND:\\s*(?<msg>.+)"
+    },
+    {
+      "bankId": "tpbank",
+      "displayName": "TPBank",
+      "packageNames": ["com.tpb.mb.gprsandroid"],
+      "smsSenders": ["TPBank"],
+      "keywords": ["ps:"],
+      "amountPattern": "PS\\s*:\\s*(?<sign>[+\\-−])\\s*(?<amount>\\d{1,3}(?:[.,]\\d{3})+|\\d+)\\s*VND",
+      "timePattern": "(?<time>\\d{2}/\\d{2}/\\d{2};\\d{2}:\\d{2})",
+      "timeFormats": ["dd/MM/yy;HH:mm"],
+      "accountPattern": "TK\\s*:?\\s*(?<acc>[\\dxX*]+)",
+      "messagePattern": "ND\\s*:\\s*(?<msg>.+)"
+    },
+    {
+      "bankId": "sacombank",
+      "displayName": "Sacombank",
+      "packageNames": ["com.sacombank.ewallet"],
+      "smsSenders": ["Sacombank"],
+      "keywords": ["ps:"],
+      "amountPattern": "PS\\s*:\\s*(?<sign>[+\\-−])\\s*(?<amount>\\d{1,3}(?:[.,]\\d{3})+|\\d+)\\s*VND",
+      "timePattern": "(?<time>\\d{2}/\\d{2}/\\d{4}\\s+\\d{2}:\\d{2})",
+      "timeFormats": ["dd/MM/yyyy HH:mm"],
+      "accountPattern": "TK\\s*:?\\s*(?<acc>[\\dxX*]+)",
+      "messagePattern": "ND\\s*:\\s*(?<msg>.+)"
+    },
+    {
+      "bankId": "agribank",
+      "displayName": "Agribank",
+      "packageNames": ["com.vnpay.Agribank3g"],
+      "smsSenders": ["Agribank"],
+      "keywords": ["sd:", "so du"],
+      "amountPattern": "TK\\s*[\\dxX*]+\\s*:\\s*(?<sign>[+\\-−])\\s*(?<amount>\\d{1,3}(?:[.,]\\d{3})+|\\d+)\\s*VND",
+      "timePattern": "(?<time>\\d{2}/\\d{2}/\\d{4}\\s+\\d{2}:\\d{2})",
+      "timeFormats": ["dd/MM/yyyy HH:mm"],
+      "accountPattern": "TK\\s*(?<acc>[\\dxX*]+)",
+      "messagePattern": "ND\\s*:\\s*(?<msg>.+)"
+    }
+  ]
+}

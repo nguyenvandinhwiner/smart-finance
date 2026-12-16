@@ -1,0 +1,118 @@
+package vn.smartfinance.domain.usecase
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import vn.smartfinance.core.common.AppResult
+import vn.smartfinance.domain.model.Account
+import vn.smartfinance.domain.model.AccountType
+import vn.smartfinance.domain.model.AppFeature
+import vn.smartfinance.domain.model.CapturedTransaction
+import vn.smartfinance.domain.model.Category
+import vn.smartfinance.domain.model.CategoryKind
+import vn.smartfinance.domain.model.CategorySet
+import vn.smartfinance.domain.model.Profile
+import vn.smartfinance.domain.model.ProfilePurpose
+import vn.smartfinance.domain.model.TransactionSource
+import vn.smartfinance.domain.model.TransactionStatus
+import vn.smartfinance.domain.repository.AccountRepository
+import vn.smartfinance.domain.repository.FeatureConfigRepository
+import vn.smartfinance.domain.repository.ProfileRepository
+
+class CaptureTransactionUseCaseTest {
+    private val ledger = FakeLedger(
+        listOf(
+            Category(id = 1, profileId = P, name = "Khác", kind = CategoryKind.EXPENSE, color = "#000", icon = "x"),
+            Category(id = 2, profileId = P, name = "Thu Nhập", kind = CategoryKind.INCOME, color = "#000", icon = "x"),
+            Category(id = 3, profileId = P, parentId = 2, name = "Thu Nhập Khác", kind = CategoryKind.INCOME, color = "#000", icon = "x"),
+        ),
+    )
+    private val accounts = FakeAccounts(
+        listOf(
+            Account(id = 10, profileId = P, name = "Tiền Mặt", type = AccountType.WALLET),
+            Account(id = 11, profileId = P, name = "Tiền Thẻ", type = AccountType.WALLET),
+            Account(id = 12, profileId = P, name = "MB Bank", type = AccountType.WALLET),
+        ),
+    )
+    private val features = FakeFeatures(enabled = true)
+    private val useCase = CaptureTransactionUseCase(FakeProfiles(), features, accounts, ledger, ledger)
+
+    private fun captured(amount: Long, message: String?, at: Long = T0, bankId: String? = "vib", bankName: String? = "VIB") =
+        CapturedTransaction(bankId, bankName, amount, at, message = message, source = TransactionSource.NOTIFICATION)
+
+    @Test fun `generic message is saved as PENDING_NOTE in card wallet and fallback category`() = runTest {
+        val result = useCase(captured(-200_000, "Thanh toan QR"))
+        assertEquals(true, ((result as AppResult.Success).data as CaptureOutcome.Saved).pendingNote)
+        val tx = ledger.transactions.single()
+        assertEquals(TransactionStatus.PENDING_NOTE, tx.status)
+        assertEquals(11L, tx.walletId)
+        assertEquals(1L, tx.categoryId)
+        assertEquals(TransactionSource.NOTIFICATION, tx.source)
+        assertTrue(tx.dedupHash != null)
+    }
+
+    @Test fun `meaningful message is confirmed and income goes to Thu Nhap Khac`() = runTest {
+        useCase(captured(3_000_000, "Luong thang 12").copy(counterparty = "CONG TY A"))
+        val tx = ledger.transactions.single()
+        assertEquals(TransactionStatus.CONFIRMED, tx.status)
+        assertEquals(3L, tx.categoryId)
+        assertEquals("Luong thang 12 — CONG TY A", tx.note)
+    }
+
+    @Test fun `same amount and wallet within 5 minutes is a duplicate`() = runTest {
+        useCase(captured(-50_000, "an sang"))
+        val dup = useCase(captured(-50_000, "an sang", at = T0 + 4 * MINUTE))
+        assertEquals(CaptureOutcome.Duplicate, (dup as AppResult.Success).data)
+        val later = useCase(captured(-50_000, "an sang", at = T0 + 6 * MINUTE))
+        assertTrue((later as AppResult.Success).data is CaptureOutcome.Saved)
+        val otherAmount = useCase(captured(-51_000, "an sang", at = T0 + MINUTE))
+        assertTrue((otherAmount as AppResult.Success).data is CaptureOutcome.Saved)
+        assertEquals(3, ledger.transactions.size)
+    }
+
+    @Test fun `wallet named after the bank is preferred`() = runTest {
+        useCase(captured(-10_000, "gui xe", bankId = "mbbank", bankName = "MBBank"))
+        assertEquals(12L, ledger.transactions.single().walletId)
+    }
+
+    @Test fun `nothing is saved when the feature is off`() = runTest {
+        features.on.value = false
+        assertEquals(CaptureOutcome.Disabled, (useCase(captured(-10_000, "x")) as AppResult.Success).data)
+        assertTrue(ledger.transactions.isEmpty())
+    }
+
+    private class FakeProfiles : ProfileRepository {
+        override fun observeProfiles(): Flow<List<Profile>> = emptyFlow()
+        override fun observeActiveProfileId(): Flow<Long?> = flowOf(P)
+        override suspend fun setActiveProfile(profileId: Long) = AppResult.Success(Unit)
+        override suspend fun createProfile(name: String, purpose: ProfilePurpose, categorySet: CategorySet) = AppResult.Success(P)
+        override suspend fun renameProfile(profileId: Long, name: String) = AppResult.Success(Unit)
+        override suspend fun deleteProfile(profileId: Long) = AppResult.Success(Unit)
+    }
+
+    private class FakeFeatures(enabled: Boolean) : FeatureConfigRepository {
+        val on = MutableStateFlow(enabled)
+        override fun observeFeatures(profileId: Long): Flow<Map<AppFeature, Boolean>> =
+            on.map { mapOf(AppFeature.BANK_NOTIFICATION_SCAN to it) }
+        override suspend fun setEnabled(profileId: Long, feature: AppFeature, enabled: Boolean) =
+            AppResult.Success(Unit).also { on.value = enabled }
+    }
+
+    private class FakeAccounts(private val list: List<Account>) : AccountRepository {
+        override fun observeAccounts(profileId: Long): Flow<List<Account>> = flowOf(list)
+        override suspend fun save(account: Account) = AppResult.Success(account.id)
+        override suspend fun setArchived(profileId: Long, accountId: Long, archived: Boolean) = AppResult.Success(Unit)
+    }
+
+    private companion object {
+        const val P = 1L
+        const val T0 = 1_766_000_000_000L
+        const val MINUTE = 60_000L
+    }
+}

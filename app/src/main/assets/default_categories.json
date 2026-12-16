@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "id": "basic",
+      "name": "Cơ bản",
+      "description": "Ít danh mục, phù hợp người mới bắt đầu ghi chép.",
+      "groups": [
+        {
+          "name": "Thiết Yếu", "kind": "EXPENSE", "icon": "home", "color": "#2BB673",
+          "children": [
+            { "name": "Ăn Uống", "icon": "restaurant", "color": "#F5A623" },
+            { "name": "Đi Lại", "icon": "directions_car", "color": "#4A90E2" },
+            { "name": "Hoá Đơn", "icon": "receipt_long", "color": "#9B59B6" },
+            { "name": "Mua Sắm", "icon": "shopping_bag", "color": "#E67E22" }
+          ]
+        },
+        {
+          "name": "Hưởng Thụ", "kind": "EXPENSE", "icon": "celebration", "color": "#E84393",
+          "children": [
+            { "name": "Giải Trí", "icon": "movie", "color": "#E84393" },
+            { "name": "Du Lịch", "icon": "flight", "color": "#00B894" }
+          ]
+        },
+        {
+          "name": "Bố Mẹ", "kind": "EXPENSE", "icon": "family_restroom", "color": "#D35400",
+          "children": []
+        },
+        {
+          "name": "Biếu Tặng", "kind": "EXPENSE", "icon": "redeem", "color": "#C0392B",
+          "children": [
+            { "name": "Quà Tặng", "icon": "card_giftcard", "color": "#C0392B" },
+            { "name": "Hiếu/ Hỷ", "icon": "volunteer_activism", "color": "#8E44AD" }
+          ]
+        },
+        {
+          "name": "Thu Nhập", "kind": "INCOME", "icon": "payments", "color": "#27AE60",
+          "children": [
+            { "name": "Lương", "icon": "work", "color": "#27AE60" },
+            { "name": "Thu Nhập Khác", "icon": "add_card", "color": "#16A085" }
+          ]
+        },
+        {
+          "name": "Vay & Nợ", "kind": "LEND", "icon": "handshake", "color": "#F39C12",
+          "children": [
+            { "name": "Cho Vay", "kind": "LEND", "icon": "call_made", "color": "#F39C12" },
+            { "name": "Thu Nợ", "kind": "COLLECT_DEBT", "icon": "call_received", "color": "#2ECC71" },
+            { "name": "Đi Vay", "kind": "BORROW", "icon": "call_received", "color": "#E74C3C" },
+            { "name": "Trả Nợ", "kind": "REPAY_DEBT", "icon": "call_made", "color": "#7F8C8D" }
+          ]
+        },
+        {
+          "name": "Khác", "kind": "EXPENSE", "icon": "more_horiz", "color": "#95A5A6",
+          "children": [
+            { "name": "Điều Chỉnh Số Dư", "kind": "ADJUSTMENT", "icon": "tune", "color": "#95A5A6" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "detailed",
+      "name": "Chi tiết 2 cấp",
+      "description": "Đầy đủ nhóm cha – danh mục con, khớp dữ liệu finance_assist_records.xlsx.",
+      "groups": [
+        {
+          "name": "Bố Mẹ", "kind": "EXPENSE", "icon": "family_restroom", "color": "#D35400",
+          "children": [
+            { "name": "Biếu Bố Mẹ", "icon": "volunteer_activism", "color": "#D35400" },
+            { "name": "Sức Khoẻ Bố Mẹ", "icon": "medical_services", "color": "#E67E22" }
+          ]
+        },
+        {
+          "name": "Thiết Yếu", "kind": "EXPENSE", "icon": "home", "color": "#2BB673",
+          "children": [
+            { "name": "Ăn Uống", "icon": "restaurant", "color": "#F5A623" },
+            { "name": "Đi Chợ & Siêu Thị", "icon": "local_grocery_store", "color": "#F39C12" },
+            { "name": "Đi Lại", "icon": "directions_car", "color": "#4A90E2" },
+            { "name": "Hoá Đơn", "icon": "receipt_long", "color": "#9B59B6" },
+            { "name": "Đồ Tiện Ích", "icon": "kitchen", "color": "#1ABC9C" },
+            { "name": "Bảo Trì & Sửa Chữa", "icon": "build", "color": "#7F8C8D" },
+            { "name": "Bác Sĩ", "icon": "local_hospital", "color": "#E74C3C" },
+            { "name": "Phí & Lệ Phí", "icon": "account_balance", "color": "#34495E" },
+            { "name": "Cá Nhân", "icon": "person", "color": "#3498DB" },
+            { "name": "Thời Trang", "icon": "checkroom", "color": "#E84393" }
+          ]
+        },
+        {
+          "name": "Hưởng Thụ", "kind": "EXPENSE", "icon": "celebration", "color": "#E84393",
+          "children": [
+            { "name": "Giải Trí", "icon": "movie", "color": "#E84393" },
+            { "name": "Du Lịch", "icon": "flight", "color": "#00B894" },
+            { "name": "Liên Hoan", "icon": "local_bar", "color": "#FD79A8" },
+            { "name": "May Mắn", "icon": "casino", "color": "#FDCB6E" }
+          ]
+        },
+        {
+          "name": "Biếu Tặng", "kind": "EXPENSE", "icon": "redeem", "color": "#C0392B",
+          "children": [
+            { "name": "Quà Tặng", "icon": "card_giftcard", "color": "#C0392B" },
+            { "name": "Hiếu/ Hỷ", "icon": "volunteer_activism", "color": "#8E44AD" },
+            { "name": "Từ Thiện", "icon": "favorite", "color": "#E17055" }
+          ]
+        },
+        {
+          "name": "Công Việc & Học Tập", "kind": "EXPENSE", "icon": "school", "color": "#0984E3",
+          "children": [
+            { "name": "Công Việc", "icon": "work", "color": "#0984E3" },
+            { "name": "Học Tập", "icon": "menu_book", "color": "#6C5CE7" }
+          ]
+        },
+        {
+          "name": "Thu Nhập", "kind": "INCOME", "icon": "payments", "color": "#27AE60",
+          "children": [
+            { "name": "Lương", "icon": "work", "color": "#27AE60" },
+            { "name": "Thưởng", "icon": "emoji_events", "color": "#F1C40F" },
+            { "name": "Lãi Suất", "icon": "savings", "color": "#16A085" },
+            { "name": "Tiền Phong Bì", "icon": "mail", "color": "#E67E22" },
+            { "name": "Thu Nhập Khác", "icon": "add_card", "color": "#2ECC71" }
+          ]
+        },
+        {
+          "name": "Vay & Nợ", "kind": "LEND", "icon": "handshake", "color": "#F39C12",
+          "children": [
+            { "name": "Cho Vay", "kind": "LEND", "icon": "call_made", "color": "#F39C12" },
+            { "name": "Thu Nợ", "kind": "COLLECT_DEBT", "icon": "call_received", "color": "#2ECC71" },
+            { "name": "Đi Vay", "kind": "BORROW", "icon": "call_received", "color": "#E74C3C" },
+            { "name": "Trả Nợ", "kind": "REPAY_DEBT", "icon": "call_made", "color": "#7F8C8D" }
+          ]
+        },
+        {
+          "name": "Khác", "kind": "EXPENSE", "icon": "more_horiz", "color": "#95A5A6",
+          "children": [
+            { "name": "Bị Mất", "icon": "report", "color": "#636E72" },
+            { "name": "Điều Chỉnh Số Dư", "kind": "ADJUSTMENT", "icon": "tune", "color": "#95A5A6" }
+          ]
+        }
+      ]
+    }
+  ]
+}
