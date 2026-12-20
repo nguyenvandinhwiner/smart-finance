@@ -112,6 +112,28 @@ class CaptureTransactionUseCaseTest {
         assertTrue(ledger.transactions.isEmpty())
     }
 
+    private fun receipt(amount: Long, at: Long, image: String = "1") =
+        CapturedTransaction(null, null, amount, at, message = "an trua", source = TransactionSource.OCR, fingerprint = "image:$image")
+
+    @Test fun `receipt image of a transaction already caught from a notification is skipped in any wallet`() = runTest {
+        useCase(captured(-75_000, "an trua", bankId = "mbbank", bankName = "MBBank")) // ví MB Bank
+        // Ảnh biên lai không biết ngân hàng ⇒ ví Tiền Thẻ, chụp sau 12 phút: vẫn là khoản đã có.
+        assertEquals(CaptureOutcome.Duplicate, (useCase(receipt(-75_000, T0 + 12 * MINUTE)) as AppResult.Success).data)
+        assertTrue((useCase(receipt(-75_000, T0 + 20 * MINUTE, image = "2")) as AppResult.Success).data is CaptureOutcome.Saved)
+        assertEquals(2, ledger.transactions.size)
+    }
+
+    @Test fun `the same image scanned twice is saved once`() = runTest {
+        useCase(receipt(-99_000, T0), userInitiated = true)
+        assertEquals(CaptureOutcome.Duplicate, (useCase(receipt(-99_000, T0), userInitiated = true) as AppResult.Success).data)
+        assertEquals(1, ledger.transactions.size)
+    }
+
+    @Test fun `manual scan saves even when automatic capture is off`() = runTest {
+        features.on.value = false
+        assertTrue((useCase(receipt(-30_000, T0), userInitiated = true) as AppResult.Success).data is CaptureOutcome.Saved)
+    }
+
     private class FakeProfiles : ProfileRepository {
         override fun observeProfiles(): Flow<List<Profile>> = emptyFlow()
         override fun observeActiveProfileId(): Flow<Long?> = flowOf(P)

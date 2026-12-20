@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import vn.smartfinance.ui.feature.quickaction.QuickActionHost
 import vn.smartfinance.domain.model.AccountType
 import vn.smartfinance.domain.model.AppFeature
 import vn.smartfinance.domain.repository.FeatureConfigRepository
@@ -140,7 +141,9 @@ fun MainNavigation(openReview: Boolean, onReviewOpened: () -> Unit, viewModel: M
     Scaffold(
         bottomBar = {
             if ((left + right).any { it.route == route }) {
-                BottomTabBar(left, right, route, onSelect = nav::switchTab, onAdd = { nav.navigate(Routes.tx()) })
+                BottomTabBar(left, right, route, onSelect = nav::switchTab) { modifier ->
+                    QuickActionHost(onAdd = { nav.navigate(Routes.tx()) }, modifier = modifier)
+                }
             }
         },
     ) { padding ->

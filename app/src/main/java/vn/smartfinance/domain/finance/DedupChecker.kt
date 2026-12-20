@@ -17,6 +17,12 @@ object DedupChecker {
     const val WINDOW_MILLIS = 5 * 60 * 1000L
 
     /**
+     * Ảnh biên lai (D107): chụp/lưu có thể trễ vài phút so với thông báo, và ảnh không cho biết ví (biên lai in
+     * ngân hàng NGƯỜI NHẬN) ⇒ so cùng số tiền trong ±15 phút ở MỌI ví.
+     */
+    const val OCR_WINDOW_MILLIS = 15 * 60 * 1000L
+
+    /**
      * Trả về chỉ số các phần tử của [incoming] cần thêm mới.
      * Mỗi khoá đã có trong [existing] "tiêu" một lần xuất hiện của khoá đó trong [incoming].
      */
@@ -43,9 +49,11 @@ object DedupChecker {
         candidate: DedupKey,
         existing: Collection<DedupKey>,
         sameOrigin: Collection<DedupKey> = emptyList(),
+        anyWallet: Boolean = false,
+        window: Long = WINDOW_MILLIS,
     ): Boolean {
-        fun near(k: DedupKey) = k.walletId == candidate.walletId && k.amount == candidate.amount &&
-            kotlin.math.abs(k.timestamp - candidate.timestamp) <= WINDOW_MILLIS
+        fun near(k: DedupKey) = (anyWallet || k.walletId == candidate.walletId) && k.amount == candidate.amount &&
+            kotlin.math.abs(k.timestamp - candidate.timestamp) <= window
         return existing.count(::near) > sameOrigin.count(::near)
     }
 

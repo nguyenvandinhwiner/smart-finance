@@ -72,11 +72,12 @@ fun AiQuickEntryBar(viewModel: AiQuickEntryViewModel = hiltViewModel()) {
         keyboardActions = KeyboardActions(onSend = { viewModel.submit() }),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
     )
-    if (state.previewOpen) PreviewDialog(state, viewModel)
+    if (state.previewOpen) AiEntryPreviewDialog(state, viewModel)
 }
 
+/** Xem trước các khoản AI tách được; dùng chung cho ô nhập AI và nút Ghi âm ở thanh dưới. */
 @Composable
-private fun PreviewDialog(state: AiQuickEntryUiState, viewModel: AiQuickEntryViewModel) {
+fun AiEntryPreviewDialog(state: AiQuickEntryUiState, viewModel: AiQuickEntryViewModel) {
     AlertDialog(
         onDismissRequest = viewModel::dismissPreview,
         title = { Text("AI tách được ${state.entries.size} khoản") },

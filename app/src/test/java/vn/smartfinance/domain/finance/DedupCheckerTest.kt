@@ -60,4 +60,12 @@ class DedupCheckerTest {
         assertNotEquals(h, DedupChecker.contentHash(2, TransactionSource.NOTIFICATION, "fp"))
         assertNotEquals(h, DedupChecker.contentHash(1, TransactionSource.NOTIFICATION, "fp2"))
     }
+
+    @Test fun `receipt check ignores wallet within the wider OCR window`() {
+        val notification = DedupKey(timestamp = 0, amount = -75_000, walletId = 12)
+        val receipt = DedupKey(timestamp = 14 * 60_000L, amount = -75_000, walletId = 11)
+        assertFalse(DedupChecker.isNearDuplicate(receipt, listOf(notification)))
+        assertTrue(DedupChecker.isNearDuplicate(receipt, listOf(notification), anyWallet = true, window = DedupChecker.OCR_WINDOW_MILLIS))
+        assertFalse(DedupChecker.isNearDuplicate(receipt.copy(timestamp = 16 * 60_000L), listOf(notification), anyWallet = true, window = DedupChecker.OCR_WINDOW_MILLIS))
+    }
 }

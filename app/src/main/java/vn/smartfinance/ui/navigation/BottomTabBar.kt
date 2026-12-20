@@ -14,11 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -35,12 +29,19 @@ import androidx.compose.ui.unit.dp
 data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 /**
- * Thanh tab dưới theo mẫu `giao dien/`: [left] bên trái, nút + tròn xanh lá nhô lên ở giữa, [right] bên phải.
+ * Thanh tab dưới theo mẫu `giao dien/`: [left] bên trái, nút tròn [center] nhô lên ở giữa (+ / Quét ảnh / Ghi âm, D107),
+ * [right] bên phải.
  * Bên ít tab hơn được chèn chỗ trống (sát nút +) để các tab không bị lệch khi một tính năng bị tắt.
  * Tab đang chọn: chữ + icon sáng; tab khác: xám. Phần nhô của nút + nằm trong vùng của thanh để bấm được trọn.
  */
 @Composable
-fun BottomTabBar(left: List<Tab>, right: List<Tab>, selectedRoute: String?, onSelect: (String) -> Unit, onAdd: () -> Unit) {
+fun BottomTabBar(
+    left: List<Tab>,
+    right: List<Tab>,
+    selectedRoute: String?,
+    onSelect: (String) -> Unit,
+    center: @Composable (Modifier) -> Unit,
+) {
     val slots = maxOf(left.size, right.size)
     Box(Modifier.fillMaxWidth()) {
         Surface(Modifier.fillMaxWidth().padding(top = OVERHANG), color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -55,15 +56,7 @@ fun BottomTabBar(left: List<Tab>, right: List<Tab>, selectedRoute: String?, onSe
                 }
             }
         }
-        FloatingActionButton(
-            onClick = onAdd,
-            shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 0.dp),
-            modifier = Modifier.align(Alignment.TopCenter).size(FAB_SIZE)
-                .shadow(16.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary),
-        ) { Icon(Icons.Filled.Add, contentDescription = "Thêm giao dịch", modifier = Modifier.size(34.dp)) }
+        center(Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -82,4 +75,3 @@ private fun RowScope.TabItem(tab: Tab, selected: Boolean, onSelect: (String) -> 
 
 private val OVERHANG = 22.dp
 private val BAR_HEIGHT = 68.dp
-private val FAB_SIZE = 64.dp

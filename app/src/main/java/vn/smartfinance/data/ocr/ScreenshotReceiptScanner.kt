@@ -19,7 +19,7 @@ import vn.smartfinance.domain.model.CapturedTransaction
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Ảnh chụp màn hình mới trong MediaStore. */
+/** Ảnh có thể là biên lai trong MediaStore. */
 data class ScreenshotRef(val uri: Uri, val addedAtSeconds: Long)
 
 /**
@@ -34,25 +34,39 @@ class ScreenshotReceiptScanner @Inject constructor(@ApplicationContext private v
 
     fun hasImagePermission(): Boolean = hasImagePermission(context)
 
-    /** Ảnh trong thư mục Screenshots được thêm SAU mốc [afterSeconds], cũ trước, tối đa [limit] ảnh. */
-    suspend fun newScreenshots(afterSeconds: Long, limit: Int): AppResult<List<ScreenshotRef>> = ioCall {
+    /**
+     * Ảnh biên lai tiềm năng ([ReceiptFolders]: ảnh chụp màn hình + thư mục app ngân hàng/ví) được thêm SAU mốc
+     * [afterSeconds]. [newestFirst]: quét tay lấy ảnh mới nhất trước khi chạm [limit]; lịch tự động đi từ cũ tới mới.
+     */
+    suspend fun receiptImages(afterSeconds: Long, limit: Int, newestFirst: Boolean = false): AppResult<List<ScreenshotRef>> = ioCall {
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
         val found = mutableListOf<ScreenshotRef>()
         context.contentResolver.query(
-            collection, projection, "${MediaStore.Images.Media.DATE_ADDED} > ?", arrayOf(afterSeconds.toString()),
-            "${MediaStore.Images.Media.DATE_ADDED} ASC",
+            collection, projection(), "${MediaStore.Images.Media.DATE_ADDED} > ?", arrayOf(afterSeconds.toString()),
+            "${MediaStore.Images.Media.DATE_ADDED} ${if (newestFirst) "DESC" else "ASC"}",
         )?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
             val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+            val pathCol = cursor.getColumnIndex(RELATIVE_PATH)
             while (cursor.moveToNext() && found.size < limit) {
-                if (cursor.getString(bucketCol)?.contains(SCREENSHOT_BUCKET, ignoreCase = true) != true) continue
+                val path = if (pathCol >= 0) cursor.getString(pathCol) else null
+                if (!ReceiptFolders.isCandidate(cursor.getString(bucketCol), path)) continue
                 found += ScreenshotRef(ContentUris.withAppendedId(collection, cursor.getLong(idCol)), cursor.getLong(addedCol))
             }
         }
         found
     }
+
+    private fun projection(): Array<String> = listOfNotNull(
+        MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+        RELATIVE_PATH.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q },
+    ).toTypedArray()
+
+    /** Android 14+: người dùng chỉ cho xem "ảnh đã chọn" ⇒ ảnh chụp mới không thấy được. */
+    fun hasLimitedImageAccess(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED &&
+        hasImagePermission()
 
     /** Mốc DATE_ADDED mới nhất hiện có (để lần bật đầu tiên không quét lại toàn bộ thư viện ảnh). */
     suspend fun latestAddedSeconds(): AppResult<Long> = ioCall {
@@ -65,11 +79,12 @@ class ScreenshotReceiptScanner @Inject constructor(@ApplicationContext private v
     /** OCR một ảnh rồi trích giao dịch; Success(null) nếu ảnh không phải biên lai. */
     suspend fun scan(ref: ScreenshotRef): AppResult<CapturedTransaction?> = ioCall {
         val text = recognizer.process(InputImage.fromFilePath(context, ref.uri)).await().text
-        parser.parse(text, fallbackTime = ref.addedAtSeconds * MILLIS)
+        // Dấu vân tay = ảnh ⇒ quét lại cùng ảnh (tay sau tự động) bị chặn ở DB bằng dedupHash (D107).
+        parser.parse(text, fallbackTime = ref.addedAtSeconds * MILLIS)?.copy(fingerprint = "image:${ref.uri.lastPathSegment}")
     }
 
     companion object {
-        private const val SCREENSHOT_BUCKET = "screenshot"
+        private const val RELATIVE_PATH = "relative_path" // MediaStore.MediaColumns.RELATIVE_PATH (API 29+)
         private const val MILLIS = 1000L
 
         fun hasImagePermission(context: Context): Boolean = imagePermissions().any {

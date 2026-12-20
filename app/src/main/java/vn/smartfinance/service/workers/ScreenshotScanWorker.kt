@@ -8,32 +8,27 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import vn.smartfinance.core.common.getOrNull
 import vn.smartfinance.core.logging.AppLogger
-import vn.smartfinance.data.ocr.ScreenshotReceiptScanner
 import vn.smartfinance.data.preferences.CaptureSettingsStore
-import vn.smartfinance.domain.usecase.AutoCategorizeUseCase
-import vn.smartfinance.domain.usecase.CaptureTransactionUseCase
 import vn.smartfinance.service.CaptureScheduler
+import vn.smartfinance.service.ReceiptScanRunner
 
 /**
- * Chạy mỗi ngày một lần đúng giờ cài đặt: OCR các ảnh chụp màn hình mới kể từ lần trước (tối đa [MAX_PER_RUN]),
- * ảnh nào là biên lai chuyển khoản thì ghi giao dịch (qua DedupChecker), rồi hẹn lần sau.
+ * Chạy mỗi ngày một lần đúng giờ cài đặt: OCR ảnh biên lai mới kể từ lần trước ([ReceiptScanRunner]; ảnh chụp màn
+ * hình + thư mục app ngân hàng/ví, D107), ảnh nào là biên lai thì ghi giao dịch (qua DedupChecker), rồi hẹn lần sau.
  */
 @HiltWorker
 class ScreenshotScanWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val scanner: ScreenshotReceiptScanner,
+    private val runner: ReceiptScanRunner,
     private val store: CaptureSettingsStore,
-    private val capture: CaptureTransactionUseCase,
-    private val autoCategorize: AutoCategorizeUseCase,
     private val scheduler: CaptureScheduler,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         try {
-            scanNew()
+            runner.scanNewSinceLastRun()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -45,20 +40,7 @@ class ScreenshotScanWorker @AssistedInject constructor(
         return Result.success()
     }
 
-    private suspend fun scanNew() {
-        if (!scanner.hasImagePermission()) return
-        val since = store.lastScreenshotSeconds()
-            ?: scanner.latestAddedSeconds().getOrNull()?.also { store.setLastScreenshotSeconds(it) }
-            ?: return
-        val refs = scanner.newScreenshots(since, MAX_PER_RUN).getOrNull().orEmpty()
-        for (ref in refs) {
-            scanner.scan(ref).getOrNull()?.let { autoCategorize.afterCapture(capture(it), it) }
-            store.setLastScreenshotSeconds(ref.addedAtSeconds)
-        }
-    }
-
     private companion object {
         const val TAG = "ScreenshotScan"
-        const val MAX_PER_RUN = 50
     }
 }

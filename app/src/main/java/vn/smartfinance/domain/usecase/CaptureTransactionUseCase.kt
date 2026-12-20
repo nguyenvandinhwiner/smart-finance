@@ -16,6 +16,7 @@ import vn.smartfinance.domain.model.CapturedTransaction
 import vn.smartfinance.domain.model.Category
 import vn.smartfinance.domain.model.CategoryKind
 import vn.smartfinance.domain.model.Transaction
+import vn.smartfinance.domain.model.TransactionSource
 import vn.smartfinance.domain.model.TransactionStatus
 import vn.smartfinance.domain.repository.AccountRepository
 import vn.smartfinance.domain.repository.CategoryRepository
@@ -61,21 +62,22 @@ class CaptureTransactionUseCase @Inject constructor(
         while (recent.size > MAX_RECENT) recent.removeFirst()
     }
 
-    suspend operator fun invoke(captured: CapturedTransaction): AppResult<CaptureOutcome> = mutex.withLock {
+    /**
+     * [userInitiated]: người dùng tự bấm (vd quét ảnh trong ngày/tuần) ⇒ ghi kể cả khi công tắc Quét tự động đang tắt.
+     */
+    suspend operator fun invoke(captured: CapturedTransaction, userInitiated: Boolean = false): AppResult<CaptureOutcome> = mutex.withLock {
         if (captured.amount == 0L) return AppResult.Failure(AppError.Validation("Số tiền bằng 0"))
         val profileId = profiles.observeActiveProfileId().first() ?: return AppResult.Success(CaptureOutcome.NoProfile)
-        if (features.observeFeatures(profileId).first()[AppFeature.BANK_NOTIFICATION_SCAN] != true) {
+        if (!userInitiated && features.observeFeatures(profileId).first()[AppFeature.BANK_NOTIFICATION_SCAN] != true) {
             return AppResult.Success(CaptureOutcome.Disabled)
         }
         val wallet = pickWallet(accounts.observeAccounts(profileId).first(), captured.bankId, captured.bankName)
             ?: return AppResult.Failure(AppError.Validation("Hồ sơ chưa có ví"))
         val key = DedupKey(captured.timestamp, captured.amount, wallet.id)
-        val nearby = when (val r = transactions.dedupKeysBetween(profileId, key.timestamp - WINDOW, key.timestamp + WINDOW)) {
-            is AppResult.Success -> r.data
-            is AppResult.Failure -> return r
+        when (val dup = isDuplicate(profileId, key, captured)) {
+            is AppResult.Failure -> return dup
+            is AppResult.Success -> if (dup.data) return AppResult.Success(CaptureOutcome.Duplicate)
         }
-        val sameOrigin = recent.filter { it.profileId == profileId && it.origin != null && it.origin == captured.origin }.map { it.key }
-        if (DedupChecker.isNearDuplicate(key, nearby, sameOrigin)) return AppResult.Success(CaptureOutcome.Duplicate)
         val categoryId = when (val r = fallbackCategory(profileId, income = captured.amount > 0)) {
             is AppResult.Success -> r.data
             is AppResult.Failure -> return r
@@ -96,6 +98,18 @@ class CaptureTransactionUseCase @Inject constructor(
             }
             is AppResult.Failure -> if (r.error == AppError.Duplicate) AppResult.Success(CaptureOutcome.Duplicate) else r
         }
+    }
+
+    /** Ảnh biên lai: so mọi ví trong ±15 phút (khoản đã bắt từ thông báo thì bỏ qua, D107); nguồn khác: D20/D104. */
+    private suspend fun isDuplicate(profileId: Long, key: DedupKey, captured: CapturedTransaction): AppResult<Boolean> {
+        val ocr = captured.source == TransactionSource.OCR
+        val window = if (ocr) DedupChecker.OCR_WINDOW_MILLIS else WINDOW
+        val nearby = when (val r = transactions.dedupKeysBetween(profileId, key.timestamp - window, key.timestamp + window)) {
+            is AppResult.Success -> r.data
+            is AppResult.Failure -> return r
+        }
+        val sameOrigin = recent.filter { it.profileId == profileId && it.origin != null && it.origin == captured.origin }.map { it.key }
+        return AppResult.Success(DedupChecker.isNearDuplicate(key, nearby, sameOrigin, anyWallet = ocr, window = window))
     }
 
     private suspend fun fallbackCategory(profileId: Long, income: Boolean): AppResult<Long> {
