@@ -15,7 +15,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Kiểm tra quyền Truy cập thông báo và bật/gỡ cảnh báo theo [AccessAlertPolicy]. Gọi từ worker định kỳ, khi trình
+ * Kiểm tra quyền Truy cập thông báo + trình đọc có đang chạy, rồi bật/gỡ cảnh báo theo [AccessAlertPolicy]. Gọi từ worker định kỳ, khi trình
  * đọc bị ngắt/nối lại và khi mở app. Mọi lỗi bị chặn tại đây (CLAUDE.md §1.1).
  */
 @Singleton
@@ -24,12 +24,13 @@ class NotificationAccessMonitor @Inject constructor(
     private val profiles: ProfileRepository,
     private val features: FeatureConfigRepository,
     private val settings: CaptureSettingsStore,
+    private val reconnector: ListenerReconnector,
 ) {
     private val mutex = Mutex()
 
     suspend fun check() {
         try {
-            mutex.withLock { apply(decide()) }
+            mutex.withLock { apply(problem()) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -37,15 +38,17 @@ class NotificationAccessMonitor @Inject constructor(
         }
     }
 
-    private suspend fun decide(): AccessAlertAction = AccessAlertPolicy.decide(
-        hasAccess = CapturePermissions.hasNotificationAccess(context),
-        scanEnabled = scanEnabled(),
-        alerted = settings.accessLostAlerted(),
-    )
+    /** Có quyền mà trình đọc không chạy ⇒ thử gọi lại trước (D110), vẫn không được mới cảnh báo. */
+    private suspend fun problem(): AccessProblem {
+        val hasAccess = CapturePermissions.hasNotificationAccess(context)
+        val scanEnabled = scanEnabled()
+        val running = !(hasAccess && scanEnabled) || reconnector.ensureRunning()
+        return AccessAlertPolicy.problem(hasAccess, running, scanEnabled)
+    }
 
-    private suspend fun apply(action: AccessAlertAction) {
-        when (action) {
-            AccessAlertAction.SHOW -> if (AccessLossNotifications.show(context)) settings.setAccessLostAlerted(true)
+    private suspend fun apply(problem: AccessProblem) {
+        when (AccessAlertPolicy.decide(problem, settings.accessLostAlerted())) {
+            AccessAlertAction.SHOW -> if (AccessLossNotifications.show(context, problem)) settings.setAccessLostAlerted(true)
             AccessAlertAction.CLEAR -> {
                 AccessLossNotifications.cancel(context)
                 settings.setAccessLostAlerted(false)

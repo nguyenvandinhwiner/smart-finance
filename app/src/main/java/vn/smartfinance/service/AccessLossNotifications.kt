@@ -18,19 +18,15 @@ object AccessLossNotifications {
     private const val NOTIFICATION_ID = 2131
 
     /** false nếu người dùng chặn thông báo của app — khi đó chưa đánh dấu "đã cảnh báo" để lần sau thử lại. */
-    fun show(context: Context): Boolean {
+    fun show(context: Context, problem: AccessProblem): Boolean {
         if (!CaptureNotifications.canPost(context)) return false
         ensureChannel(context)
+        val stopped = problem == AccessProblem.LISTENER_STOPPED
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_pending)
-            .setContentTitle("Smart Finance mất quyền đọc thông báo")
+            .setContentTitle(if (stopped) "Smart Finance đã ngừng đọc thông báo" else "Smart Finance mất quyền đọc thông báo")
             .setContentText("Giao dịch ngân hàng sẽ KHÔNG được ghi tự động. Bấm để bật lại.")
-            .setStyle(
-                NotificationCompat.BigTextStyle().bigText(
-                    "Giao dịch ngân hàng sẽ KHÔNG được ghi tự động. Bấm để bật lại quyền Truy cập thông báo, " +
-                        "rồi đặt Pin = Không hạn chế để hệ thống không tự tắt.",
-                ),
-            )
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail(stopped)))
             .setContentIntent(settingsIntent(context))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ERROR)
@@ -45,6 +41,14 @@ object AccessLossNotifications {
         return true
     }
 
+    private fun detail(stopped: Boolean): String = if (stopped) {
+        "Hệ thống đã tắt trình đọc thông báo (quyền vẫn còn) nên giao dịch ngân hàng sẽ KHÔNG được ghi tự động. " +
+            "Bấm để TẮT rồi BẬT lại Smart Finance trong Truy cập thông báo; đặt Pin = Không hạn chế và bật Tự khởi động."
+    } else {
+        "Giao dịch ngân hàng sẽ KHÔNG được ghi tự động. Bấm để bật lại quyền Truy cập thông báo, " +
+            "rồi đặt Pin = Không hạn chế để hệ thống không tự tắt."
+    }
+
     fun cancel(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
 
     /** Trang bật quyền của riêng app (Android 11+); máy không có trang đó thì mở danh sách chung. */
@@ -57,7 +61,7 @@ object AccessLossNotifications {
 
     private fun ensureChannel(context: Context) {
         val channel = NotificationChannel(CHANNEL_ID, "Cảnh báo mất quyền đọc thông báo", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Báo khi quyền Truy cập thông báo bị tắt khiến Quét tự động ngừng hoạt động"
+            description = "Báo khi quyền Truy cập thông báo bị tắt hoặc trình đọc bị hệ thống dừng khiến Quét tự động ngừng hoạt động"
             setShowBadge(true)
         }
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)

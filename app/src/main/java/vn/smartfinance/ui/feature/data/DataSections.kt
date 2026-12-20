@@ -43,7 +43,8 @@ internal fun DriveSection(state: DataUiState, viewModel: DataViewModel) {
     SectionCard(
         title = "Google Drive",
         subtitle = if (connected) {
-            "Đã kết nối ${state.drive.accountEmail.orEmpty()} · Lần đồng bộ cuối: ${formatTime(state.drive.lastSyncAt)}"
+            "Đã kết nối ${state.drive.accountEmail.orEmpty()} · Lần đồng bộ cuối: ${formatTime(state.drive.lastSyncAt)}" +
+                " · Tự đồng bộ 15 phút sau khi có giao dịch mới"
         } else {
             "Đang ở chế độ chỉ lưu trên máy. Kết nối tài khoản Google của bạn để sao lưu tệp Excel."
         },

@@ -82,6 +82,8 @@ class FakeLedger(initialCategories: List<Category>) : TransactionRepository, Cat
                 .map { DedupKey(it.timestamp, it.amount, it.walletId) },
         )
 
+    override fun observeStamp(profileId: Long): Flow<vn.smartfinance.domain.finance.TransactionStamp> = emptyFlow()
+
     override suspend fun nearbyForDedup(profileId: Long, from: Long, to: Long): AppResult<List<NearbyTransaction>> =
         AppResult.Success(
             transactions.filter { it.profileId == profileId && it.timestamp in from..to }

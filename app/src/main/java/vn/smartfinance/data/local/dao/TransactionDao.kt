@@ -12,6 +12,7 @@ import vn.smartfinance.data.local.entity.TransactionEntity
 import vn.smartfinance.domain.finance.AccountBalance
 import vn.smartfinance.domain.finance.DedupKey
 import vn.smartfinance.domain.finance.DebtFlow
+import vn.smartfinance.domain.finance.TransactionStamp
 import vn.smartfinance.domain.model.TransactionStatus
 
 @Dao
@@ -101,6 +102,9 @@ interface TransactionDao {
         """,
     )
     suspend fun nearbyForDedup(profileId: Long, from: Long, to: Long): List<NearbyRow>
+
+    @Query("SELECT COUNT(*) AS count, IFNULL(MAX(updatedAt), 0) AS lastUpdated FROM transactions WHERE profileId = :profileId")
+    fun observeStamp(profileId: Long): Flow<TransactionStamp>
 
     /** Dữ liệu 11 cột để xuất Excel, theo thời gian tăng dần. */
     @Query(

@@ -18,6 +18,7 @@ import vn.smartfinance.core.logging.AppLogger
 import vn.smartfinance.core.session.ActiveSession
 import vn.smartfinance.domain.repository.AttachmentRepository
 import vn.smartfinance.service.CaptureCoordinator
+import vn.smartfinance.service.DriveAutoSync
 import vn.smartfinance.service.InvestmentSnapshotRecorder
 import vn.smartfinance.service.workers.MarketPriceWorker
 import vn.smartfinance.service.workers.SavingMaturityWorker
@@ -37,6 +38,8 @@ class SmartFinanceApp : Application(), Configuration.Provider {
 
     @Inject lateinit var investmentSnapshots: InvestmentSnapshotRecorder
 
+    @Inject lateinit var driveAutoSync: DriveAutoSync
+
     private val appScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> AppLogger.w("App", "startup task failed", e) },
     )
@@ -53,6 +56,7 @@ class SmartFinanceApp : Application(), Configuration.Provider {
         scheduleSavingMaturity()
         appScope.launch { attachments.cleanupOrphans() }
         investmentSnapshots.start(appScope)
+        driveAutoSync.start(appScope)
     }
 
     /** Giá chứng khoán/crypto: mỗi 6 giờ khi có mạng (KEEP ⇒ không đặt lại lịch mỗi lần mở app). Worker tự bỏ qua nếu tắt Đầu Tư. */

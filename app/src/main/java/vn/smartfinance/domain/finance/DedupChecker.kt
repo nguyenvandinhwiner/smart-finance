@@ -6,6 +6,9 @@ import java.security.MessageDigest
 /** Định danh tối thiểu để so trùng một giao dịch trong cùng hồ sơ. */
 data class DedupKey(val timestamp: Long, val amount: Long, val walletId: Long)
 
+/** Số giao dịch + lần sửa mới nhất của một hồ sơ: đổi ⇒ có giao dịch thêm/sửa/xoá (D109). */
+data class TransactionStamp(val count: Int, val lastUpdated: Long)
+
 /** Giao dịch gần thời điểm cần so, kèm ghi chú + nguồn để đối chiếu nội dung chuyển khoản (D108). */
 data class NearbyTransaction(val key: DedupKey, val note: String?, val source: TransactionSource)
 

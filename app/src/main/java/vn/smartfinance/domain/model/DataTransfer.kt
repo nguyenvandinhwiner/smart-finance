@@ -26,6 +26,9 @@ data class DriveSyncSettings(
     /** Người dùng đã chủ động đăng xuất: các màn hình hiển thị số liệu về 0 tới khi đăng nhập lại (dữ liệu trên máy giữ nguyên). */
     val signedOut: Boolean = false,
 ) {
+    /** Tự đồng bộ 15 phút sau giao dịch mới chỉ khi đang kết nối Drive và chưa đăng xuất (D109). */
+    val autoSyncEnabled: Boolean get() = storageMode == StorageMode.GOOGLE_DRIVE && !signedOut
+
     companion object {
         const val DEFAULT_DRIVE_FOLDER = "Tai chinh va dau tu/tai chinh ca nhan"
     }

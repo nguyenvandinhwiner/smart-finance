@@ -6,6 +6,7 @@ import vn.smartfinance.domain.finance.AccountBalance
 import vn.smartfinance.domain.finance.DebtFlow
 import vn.smartfinance.domain.finance.DedupKey
 import vn.smartfinance.domain.finance.NearbyTransaction
+import vn.smartfinance.domain.finance.TransactionStamp
 import vn.smartfinance.domain.model.Account
 import vn.smartfinance.domain.model.AiProviderConfig
 import vn.smartfinance.domain.model.AppFeature
@@ -55,6 +56,8 @@ interface TransactionRepository {
     suspend fun dedupKeysBetween(profileId: Long, from: Long, to: Long): AppResult<List<DedupKey>>
     /** Như [dedupKeysBetween] nhưng kèm ghi chú + nguồn — để so nội dung chuyển khoản (D108). */
     suspend fun nearbyForDedup(profileId: Long, from: Long, to: Long): AppResult<List<NearbyTransaction>>
+    /** Phát lại mỗi khi bảng giao dịch của hồ sơ đổi — để hẹn tự đồng bộ Drive (D109). */
+    fun observeStamp(profileId: Long): Flow<TransactionStamp>
     /** Trả về [vn.smartfinance.core.common.AppError.Duplicate] nếu trùng `dedupHash`. */
     suspend fun add(transaction: Transaction): AppResult<Long>
     /** Thêm nhiều giao dịch trong MỘT DB transaction (vd 2 vế chuyển khoản nội bộ): tất cả hoặc không gì cả. */

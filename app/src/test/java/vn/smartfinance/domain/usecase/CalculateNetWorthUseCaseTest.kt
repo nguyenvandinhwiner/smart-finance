@@ -47,6 +47,7 @@ class CalculateNetWorthUseCaseTest {
             AppResult.Failure(vn.smartfinance.core.common.AppError.NotFound)
         override suspend fun dedupKeysBetween(profileId: Long, from: Long, to: Long) =
             AppResult.Success(emptyList<vn.smartfinance.domain.finance.DedupKey>())
+        override fun observeStamp(profileId: Long) = emptyFlow<vn.smartfinance.domain.finance.TransactionStamp>()
         override suspend fun nearbyForDedup(profileId: Long, from: Long, to: Long) =
             AppResult.Success(emptyList<vn.smartfinance.domain.finance.NearbyTransaction>())
         override suspend fun addAll(transactions: List<Transaction>): AppResult<List<Long>> = AppResult.Success(emptyList())
