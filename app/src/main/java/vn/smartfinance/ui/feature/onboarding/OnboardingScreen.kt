@@ -3,6 +3,7 @@ package vn.smartfinance.ui.feature.onboarding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import vn.smartfinance.ui.components.MessageDialog
 import vn.smartfinance.ui.components.RestartDialog
 import vn.smartfinance.ui.components.ZIP_MIME
 import vn.smartfinance.ui.components.restartApp
+import vn.smartfinance.ui.feature.more.AppAccountRow
 import vn.smartfinance.ui.components.summary
 
 @Composable
@@ -52,7 +54,9 @@ fun OnboardingScreen(onFinished: () -> Unit, viewModel: OnboardingViewModel = hi
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Bước ${state.step + 1}/3", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 24.dp))
+            // Cho đăng xuất ngay cả khi chưa thiết lập xong (D99).
+            Box(Modifier.padding(top = 8.dp)) { AppAccountRow() }
+            Text("Bước ${state.step + 1}/3", style = MaterialTheme.typography.labelLarge)
             LinearProgressIndicator(progress = { (state.step + 1) / 3f }, modifier = Modifier.fillMaxWidth())
             when (state.step) {
                 0 -> ProfileStep(state, viewModel::setName, viewModel::setPurpose) { pickBackup.launch(arrayOf(ZIP_MIME, "application/octet-stream")) }

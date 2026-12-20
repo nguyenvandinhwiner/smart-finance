@@ -45,3 +45,6 @@ internal sealed interface JsonSchema {
         }
     }
 }
+
+/** Phản hồi hết hạn mức token giữa chừng (JSON dở dang). */
+internal const val CUT_OFF = "AI trả lời bị cắt giữa chừng (hết token), thử lại"

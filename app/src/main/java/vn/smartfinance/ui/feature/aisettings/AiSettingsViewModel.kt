@@ -22,9 +22,9 @@ import vn.smartfinance.domain.ai.AiProviderSettings
 import vn.smartfinance.domain.ai.AiSettings
 import vn.smartfinance.domain.ai.AiSettingsRepository
 import vn.smartfinance.domain.repository.ProfileRepository
+import vn.smartfinance.ui.components.toAiMessage
 import vn.smartfinance.ui.components.toMessage
 import javax.inject.Inject
-import javax.net.ssl.SSLException
 
 sealed interface TestStatus {
     data object Idle : TestStatus
@@ -126,16 +126,6 @@ class AiSettingsViewModel @Inject constructor(
     companion object {
         val CLOUD = listOf(AiProviderId.GEMINI, AiProviderId.CLAUDE)
 
-        fun AppError.testMessage(): String = when {
-            this is AppError.Network && (code == 401 || code == 403 || code == 400) -> "API Key không hợp lệ hoặc chưa được cấp quyền"
-            this is AppError.Network && code == 404 -> "Không tìm thấy model — kiểm tra tên model trong mục Nâng cao"
-            this is AppError.Network && code == 429 -> "Đã hết hạn mức gọi (429) — thử lại sau, app sẽ tạm dùng Offline"
-            this is AppError.Network && code != null -> "Máy chủ AI báo lỗi (mã $code)"
-            this is AppError.Network && cause is SSLException ->
-                "Không tạo được kết nối bảo mật (SSL) — mạng/proxy/phần mềm diệt virus đang chặn HTTPS, hoặc giờ máy sai"
-            this is AppError.Network -> "Không kết nối được — kiểm tra mạng hoặc Base URL"
-            this is AppError.Validation -> reason
-            else -> "Kiểm tra thất bại"
-        }
+        fun AppError.testMessage(): String = toAiMessage()
     }
 }

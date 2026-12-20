@@ -76,6 +76,31 @@ class CaptureTransactionUseCaseTest {
         assertEquals(3, ledger.transactions.size)
     }
 
+    @Test fun `two same-amount notifications from the same bank app are both saved`() = runTest {
+        val first = captured(-50_000, "gui xe").copy(origin = BANK_APP, fingerprint = "fp1")
+        val second = captured(-50_000, "gui xe", at = T0 + MINUTE).copy(origin = BANK_APP, fingerprint = "fp2")
+        assertTrue((useCase(first) as AppResult.Success).data is CaptureOutcome.Saved)
+        assertTrue((useCase(second) as AppResult.Success).data is CaptureOutcome.Saved)
+        assertEquals(2, ledger.transactions.size)
+    }
+
+    @Test fun `SMS copy of a transaction already captured from the bank app is a duplicate`() = runTest {
+        useCase(captured(-50_000, "gui xe").copy(origin = BANK_APP, fingerprint = "fp1"))
+        useCase(captured(-50_000, "gui xe", at = T0 + MINUTE).copy(origin = BANK_APP, fingerprint = "fp2"))
+        val sms = captured(-50_000, "gui xe", at = T0 + 2 * MINUTE).copy(origin = SMS_APP, fingerprint = "sms1")
+        assertEquals(CaptureOutcome.Duplicate, (useCase(sms) as AppResult.Success).data)
+        assertEquals(2, ledger.transactions.size)
+    }
+
+    @Test fun `same notification content processed again is a duplicate`() = runTest {
+        val tx = captured(-50_000, "gui xe").copy(origin = BANK_APP, fingerprint = "fp1")
+        useCase(tx)
+        // Thông báo gộp đăng lại tin cũ, kể cả khi giờ lệch quá 5 phút.
+        assertEquals(CaptureOutcome.Duplicate, (useCase(tx) as AppResult.Success).data)
+        assertEquals(CaptureOutcome.Duplicate, (useCase(tx.copy(timestamp = T0 + 10 * MINUTE)) as AppResult.Success).data)
+        assertEquals(1, ledger.transactions.size)
+    }
+
     @Test fun `wallet named after the bank is preferred`() = runTest {
         useCase(captured(-10_000, "gui xe", bankId = "mbbank", bankName = "MBBank"))
         assertEquals(12L, ledger.transactions.single().walletId)
@@ -107,6 +132,8 @@ class CaptureTransactionUseCaseTest {
     private class FakeAccounts(private val list: List<Account>) : AccountRepository {
         override fun observeAccounts(profileId: Long): Flow<List<Account>> = flowOf(list)
         override suspend fun save(account: Account) = AppResult.Success(account.id)
+        override suspend fun countTransactions(profileId: Long, accountId: Long) = AppResult.Success(0)
+        override suspend fun delete(profileId: Long, accountId: Long, moveToId: Long?) = AppResult.Success(Unit)
         override suspend fun setArchived(profileId: Long, accountId: Long, archived: Boolean) = AppResult.Success(Unit)
     }
 
@@ -114,5 +141,7 @@ class CaptureTransactionUseCaseTest {
         const val P = 1L
         const val T0 = 1_766_000_000_000L
         const val MINUTE = 60_000L
+        const val BANK_APP = "com.mbmobile"
+        const val SMS_APP = "com.google.android.apps.messaging"
     }
 }

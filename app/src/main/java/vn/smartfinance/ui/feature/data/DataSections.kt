@@ -70,9 +70,12 @@ internal fun DriveSection(state: DataUiState, viewModel: DataViewModel) {
                     Text("Nhập từ Drive")
                 }
             }
-            TextButton(onClick = viewModel::disconnect, enabled = idle) { Text("Ngắt kết nối (chỉ lưu Offline)") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = authorize, enabled = idle) { Text("Đổi tài khoản") }
+                TextButton(onClick = viewModel::disconnect, enabled = idle) { Text("Đăng xuất") }
+            }
         } else {
-            Button(onClick = authorize, enabled = idle, modifier = Modifier.fillMaxWidth()) { Text("Kết nối Google Drive") }
+            Button(onClick = authorize, enabled = idle, modifier = Modifier.fillMaxWidth()) { Text("Đăng nhập Google") }
         }
     }
 }

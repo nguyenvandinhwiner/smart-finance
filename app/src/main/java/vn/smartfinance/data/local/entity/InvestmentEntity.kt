@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import vn.smartfinance.domain.model.AssetClass
 
-/** Room v2 (AutoMigration 1→2): danh mục đầu tư người dùng tự nhập (Bước 7). */
+/** Room v2 (AutoMigration 1→2): danh mục đầu tư (Bước 7); v3 (AutoMigration 2→3) thêm [symbol], [priceAt]. */
 @Entity(
     tableName = "investments",
     foreignKeys = [
@@ -27,4 +27,6 @@ data class InvestmentEntity(
     val termMonths: Int,
     val note: String?,
     val updatedAt: Long,
+    val symbol: String? = null,
+    val priceAt: Long? = null,
 )

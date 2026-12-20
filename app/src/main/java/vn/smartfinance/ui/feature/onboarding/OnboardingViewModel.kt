@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.smartfinance.core.common.AppResult
@@ -32,6 +33,14 @@ class OnboardingViewModel @Inject constructor(
 
     private val errors = CoroutineExceptionHandler { _, _ ->
         _state.update { it.copy(busy = false, message = "Đã xảy ra lỗi không mong muốn") }
+    }
+
+    init {
+        // Thư mục Drive mặc định theo tài khoản đăng nhập (D99).
+        viewModelScope.launch(errors) {
+            val folder = cloud.observeSettings().first().folderPath
+            _state.update { it.copy(folderPath = folder) }
+        }
     }
 
     fun next() = _state.update { if (it.canContinue) it.copy(step = (it.step + 1).coerceAtMost(LAST_STEP)) else it }

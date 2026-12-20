@@ -2,6 +2,7 @@ package vn.smartfinance.ui.feature.addtx
 
 import vn.smartfinance.core.common.Money
 import vn.smartfinance.domain.model.Account
+import vn.smartfinance.domain.model.Attachment
 import vn.smartfinance.domain.model.Category
 import vn.smartfinance.domain.model.CategoryKind
 import vn.smartfinance.domain.model.Transaction
@@ -25,6 +26,11 @@ data class AddTransactionUiState(
     val noteSuggestions: List<String> = emptyList(),
     val people: List<String> = emptyList(),
     val events: List<String> = emptyList(),
+    /** Ảnh đã gắn (khi sửa giao dịch). */
+    val attachments: List<Attachment> = emptyList(),
+    /** Ảnh vừa chọn, gắn vào giao dịch khi bấm Lưu. */
+    val pendingImages: List<String> = emptyList(),
+    val importingImages: Boolean = false,
     val saving: Boolean = false,
     val error: String? = null,
     /** Đã lưu/xoá xong ⇒ màn hình tự đóng. */
@@ -34,6 +40,7 @@ data class AddTransactionUiState(
     val parsedAmount: Long? get() = Money.parse(amountText)
     val category: Category? get() = categories.firstOrNull { it.id == categoryId }
     val parentCategory: Category? get() = category?.parentId?.let { id -> categories.firstOrNull { it.id == id } }
+    val imageCount: Int get() = attachments.size + pendingImages.size
 }
 
 /** Loại danh mục hiển thị cho từng kiểu nhập. */

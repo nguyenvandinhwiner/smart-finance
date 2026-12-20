@@ -45,7 +45,8 @@ class SaveTransactionUseCase @Inject constructor(
     private val transactions: TransactionRepository,
     private val categories: CategoryRepository,
 ) {
-    suspend operator fun invoke(draft: TransactionDraft): AppResult<Unit> {
+    /** Trả id giao dịch đã lưu (chuyển khoản: id vế ví nguồn) — để gắn ảnh đính kèm. */
+    suspend operator fun invoke(draft: TransactionDraft): AppResult<Long> {
         validate(draft)?.let { return AppResult.Failure(AppError.Validation(it)) }
         if (draft.type == EntryType.TRANSFER) return saveTransfer(draft)
         val all = categories.observeCategories(draft.profileId, includeHidden = true).first()
@@ -55,7 +56,7 @@ class SaveTransactionUseCase @Inject constructor(
             return AppResult.Failure(AppError.Validation("Hãy chọn danh mục Vay & Nợ"))
         }
         val transaction = buildTransaction(draft, category)
-        return if (draft.original == null) transactions.add(transaction).map { } else transactions.update(transaction)
+        return if (draft.original == null) transactions.add(transaction) else transactions.update(transaction).map { transaction.id }
     }
 
     private fun validate(draft: TransactionDraft): String? = when {
@@ -94,7 +95,7 @@ class SaveTransactionUseCase @Inject constructor(
         )
     }
 
-    private suspend fun saveTransfer(draft: TransactionDraft): AppResult<Unit> {
+    private suspend fun saveTransfer(draft: TransactionDraft): AppResult<Long> {
         val category = when (val found = transferCategory(draft.profileId)) {
             is AppResult.Success -> found.data
             is AppResult.Failure -> return found
@@ -107,7 +108,7 @@ class SaveTransactionUseCase @Inject constructor(
             note = note, linkedTransactionCode = code,
         )
         val toWallet = draft.toWalletId ?: return AppResult.Failure(AppError.Validation("Hãy chọn ví nhận"))
-        return transactions.addAll(listOf(leg, leg.copy(amount = draft.amount, walletId = toWallet))).map { }
+        return transactions.addAll(listOf(leg, leg.copy(amount = draft.amount, walletId = toWallet))).map { it.first() }
     }
 
     /** Danh mục "Chuyển Khoản Nội Bộ" (loại Điều Chỉnh); tạo ở cấp cha nếu hồ sơ chưa có. */

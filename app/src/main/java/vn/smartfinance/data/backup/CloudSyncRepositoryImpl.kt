@@ -1,9 +1,7 @@
 package vn.smartfinance.data.backup
 
 import android.content.Context
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.Scope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -26,13 +24,15 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Lấy access token Drive im lặng; nếu người dùng chưa cấp quyền ⇒ [AuthRequiredException]. */
+/** Lấy access token Drive im lặng cho tài khoản đã chọn; chưa cấp quyền ⇒ [AuthRequiredException]. */
 @Singleton
-class DriveAuthorizer @Inject constructor(@ApplicationContext private val context: Context) {
-    suspend fun accessToken(): String {
-        val request = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(DriveConfig.SCOPE_DRIVE_FILE)))
-            .build()
+class DriveAuthorizer @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val settings: AppSettingsStore,
+) {
+    /** [email] = tài khoản vừa chọn khi kết nối; mặc định dùng tài khoản đã lưu. */
+    suspend fun accessToken(email: String? = null): String {
+        val request = DriveConfig.authorizationRequest(email ?: settings.driveSettings.first().accountEmail)
         val result = Identity.getAuthorizationClient(context).authorize(request).await()
         if (result.hasResolution()) throw AuthRequiredException()
         return result.accessToken ?: throw AuthRequiredException()
@@ -58,13 +58,14 @@ class CloudSyncRepositoryImpl @Inject constructor(
     }
 
     override suspend fun connect(accountEmail: String?): AppResult<Unit> = ioCall {
-        val token = authorizer.accessToken()
+        val token = authorizer.accessToken(accountEmail)
         resolveFolder(token)
         settings.setAccount(accountEmail)
         settings.setStorageMode(StorageMode.GOOGLE_DRIVE)
         Unit
     }
 
+    /** Đăng xuất khỏi app: quên tài khoản đã chọn, về chế độ chỉ lưu trên máy (dữ liệu trên máy giữ nguyên). */
     override suspend fun disconnect(): AppResult<Unit> = ioCall { settings.clearDrive(); Unit }
 
     /** Xuất Excel → tải lên tên tạm → xoay vòng: bản cũ thành `_backup`, xoá backup cũ hơn. */

@@ -25,6 +25,28 @@ class TransactionFiltersTest {
     )
 
     @Test
+    fun `loc chi khoan chi hoac chi khoan thu va tinh vao so bo loc`() {
+        val expense = TransactionFilter(flow = MoneyFlow.EXPENSE)
+        assertEquals(listOf(1L, 3L), TransactionFilters.apply(txs, categories, expense).map { it.id })
+        assertEquals(listOf(2L), TransactionFilters.apply(txs, categories, TransactionFilter(flow = MoneyFlow.INCOME)).map { it.id })
+        assertEquals(1, expense.activeCount)
+        assertEquals(0, TransactionFilter(sort = TransactionSort.AMOUNT_DESC).activeCount)
+    }
+
+    @Test
+    fun `gom theo ngay cu nhat truoc`() {
+        val days = TransactionFilters.groupByDay(txs, zone, newestFirst = false)
+        assertEquals(listOf(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 2)), days.map { it.date })
+        assertEquals(listOf(1L, 2L), days.first().items.map { it.id })
+    }
+
+    @Test
+    fun `sap theo do lon so tien thu chi cung xet tri tuyet doi`() {
+        assertEquals(listOf(2L, 3L, 1L), TransactionFilters.sortByAmount(txs, largestFirst = true).map { it.id })
+        assertEquals(listOf(1L, 3L, 2L), TransactionFilters.sortByAmount(txs, largestFirst = false).map { it.id })
+    }
+
+    @Test
     fun `chon danh muc cha gom ca danh muc con`() {
         val result = TransactionFilters.apply(txs, categories, TransactionFilter(categoryId = 1))
         assertEquals(listOf(1L, 3L), result.map { it.id })

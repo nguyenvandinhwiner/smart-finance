@@ -3,7 +3,6 @@ package vn.smartfinance.service.workers
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -18,8 +17,8 @@ import vn.smartfinance.domain.usecase.CaptureTransactionUseCase
 import vn.smartfinance.service.CaptureScheduler
 
 /**
- * Chạy khi MediaStore có ảnh mới: OCR các ảnh chụp màn hình mới (tối đa [MAX_PER_RUN]),
- * ảnh nào là biên lai chuyển khoản thì ghi giao dịch (qua DedupChecker), rồi gài lại trigger.
+ * Chạy mỗi ngày một lần đúng giờ cài đặt: OCR các ảnh chụp màn hình mới kể từ lần trước (tối đa [MAX_PER_RUN]),
+ * ảnh nào là biên lai chuyển khoản thì ghi giao dịch (qua DedupChecker), rồi hẹn lần sau.
  */
 @HiltWorker
 class ScreenshotScanWorker @AssistedInject constructor(
@@ -40,7 +39,9 @@ class ScreenshotScanWorker @AssistedInject constructor(
         } catch (e: Exception) {
             AppLogger.w(TAG, "scan failed", e)
         }
-        if (store.observe().first().screenshotOcrEnabled) scheduler.armScreenshotWatcher(ExistingWorkPolicy.REPLACE)
+        // Hẹn lần kế tiếp SAU cùng: REPLACE có thể dừng chính worker này, khi đó việc chính đã xong.
+        val current = store.observe().first()
+        if (current.screenshotOcrEnabled) scheduler.scheduleScreenshotScan(current.screenshotScanHour, current.screenshotScanMinute)
         return Result.success()
     }
 
@@ -58,6 +59,6 @@ class ScreenshotScanWorker @AssistedInject constructor(
 
     private companion object {
         const val TAG = "ScreenshotScan"
-        const val MAX_PER_RUN = 10
+        const val MAX_PER_RUN = 50
     }
 }

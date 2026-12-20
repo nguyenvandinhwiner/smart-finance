@@ -19,6 +19,13 @@ object BankText {
         else -> Normalizer.normalize(c.toString(), Normalizer.Form.NFD).firstOrNull() ?: c
     }
 
+    /**
+     * Giờ phát sinh của thông báo: `Notification.when` (giờ gốc) nếu hợp lệ, ngược lại giờ đăng. Khởi động lại máy hoặc
+     * app Tin nhắn cập nhật thông báo sẽ ĐĂNG LẠI thông báo cũ với giờ đăng mới — dùng giờ đăng thì giao dịch cũ lọt
+     * qua chống trùng ±5 phút và bị ghi lần nữa.
+     */
+    fun eventTime(whenMillis: Long, postTime: Long): Long = if (whenMillis in 1..postTime) whenMillis else postTime
+
     /** "1,234,567" / "50.000" → số đồng dương; null nếu không hợp lệ. */
     fun parseAmount(raw: String): Long? = Money.parse(raw.trim())
 

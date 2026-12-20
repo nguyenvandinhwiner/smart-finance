@@ -7,11 +7,9 @@ import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.core.common.map
 import vn.smartfinance.core.security.MaskedText
 import vn.smartfinance.core.security.PiiMasker
-import vn.smartfinance.domain.ai.chat.ChatFacts
-import vn.smartfinance.domain.ai.chat.ChatMetric
-import vn.smartfinance.domain.ai.chat.ChatPeriod
-import vn.smartfinance.domain.ai.chat.ChatPeriodKind
-import vn.smartfinance.domain.ai.chat.ChatQuery
+import vn.smartfinance.domain.ai.advice.AdviceInput
+import vn.smartfinance.domain.ai.advice.AdviceMasking
+import vn.smartfinance.domain.ai.advice.AdvicePlan
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -57,22 +55,15 @@ class AiOrchestrator(
             }
         }
 
-    /** Hỏi đáp: câu hỏi (đã che tên người quen) ⇒ [ChatQuery]; token `[PERSON_n]` trong kết quả được khôi phục. */
-    suspend fun planQuestion(profileId: Long, question: String, context: AiContext): AiResult<ChatQuery> =
-        withFallback(profileId, ChatQuery(ChatMetric.UNKNOWN, ChatPeriod(ChatPeriodKind.THIS_MONTH))) { provider, endpoint ->
-            if (!provider.requiresNetwork) return@withFallback provider.planQuestion(question, context, endpoint)
-            val masked = PiiMasker.mask(question, context.knownPeople)
-            provider.planQuestion(masked.text, context.forCloud(), endpoint).map { it.copy(personName = masked.restore(it.personName)) }
-        }
-
-    /** Hỏi đáp: chỉ gửi câu hỏi + dữ kiện tổng hợp (đã che) lên cloud; Offline trả câu trả lời dựng sẵn [ChatFacts.answer]. */
-    suspend fun explain(profileId: Long, question: String, facts: ChatFacts, people: List<String>): AiResult<String> =
-        withFallback(profileId, facts.answer) { provider, endpoint ->
-            if (!provider.requiresNetwork) return@withFallback provider.explain(question, facts, endpoint)
-            val masked = PiiMasker.mask(question + SEPARATOR + facts.lines.joinToString("\n"), people)
-            val parts = masked.text.split(SEPARATOR, limit = 2)
-            val safeFacts = ChatFacts(answer = "", lines = parts.getOrNull(1).orEmpty().lines())
-            provider.explain(parts[0], safeFacts, endpoint).map { masked.restore(it) ?: it }
+    /**
+     * Gợi ý danh mục & ngân sách (D100): mọi chuỗi (tên danh mục, ghi chú mẫu) được che CÙNG MỘT LẦN để token
+     * thống nhất, rồi khôi phục trong phản hồi. Offline: luật trên máy của provider cục bộ.
+     */
+    suspend fun advise(profileId: Long, input: AdviceInput, people: List<String>): AiResult<AdvicePlan> =
+        withFallback(profileId, AdvicePlan.EMPTY) { provider, endpoint ->
+            if (!provider.requiresNetwork) return@withFallback provider.advise(input, endpoint)
+            val (safeInput, masked) = AdviceMasking.mask(input, people)
+            provider.advise(safeInput, endpoint).map { AdviceMasking.restore(it, masked) }
         }
 
     /** Nút "Kiểm tra kết nối": gọi thẳng provider (không fallback) để báo đúng lỗi cho người dùng. */
@@ -88,15 +79,22 @@ class AiOrchestrator(
         fallback: T,
         call: suspend (AiProvider, AiEndpoint?) -> AppResult<T>,
     ): AiResult<T> {
+        var cloudError: AppError? = null
         for ((provider, endpoint) in cloudChain(profileId)) {
-            if ((cooldownUntil[provider.id] ?: 0L) > clock()) continue
+            if ((cooldownUntil[provider.id] ?: 0L) > clock()) {
+                cloudError = cloudError ?: AppError.Network(RATE_LIMIT)
+                continue
+            }
             when (val result = safely { call(provider, endpoint) }) {
                 is AppResult.Success -> return AiResult(result.data, provider.id)
-                is AppResult.Failure -> if (result.error.isRateLimit()) cooldownUntil[provider.id] = clock() + COOLDOWN_MILLIS
+                is AppResult.Failure -> {
+                    cloudError = cloudError ?: result.error
+                    if (result.error.isRateLimit()) cooldownUntil[provider.id] = clock() + COOLDOWN_MILLIS
+                }
             }
         }
         val offline = safely { call(local, null) }
-        return AiResult((offline as? AppResult.Success)?.data ?: fallback, AiProviderId.LOCAL_HEURISTIC)
+        return AiResult((offline as? AppResult.Success)?.data ?: fallback, AiProviderId.LOCAL_HEURISTIC, cloudError)
     }
 
     private suspend fun cloudChain(profileId: Long): List<Pair<AiProvider, AiEndpoint>> {
@@ -127,11 +125,13 @@ class AiOrchestrator(
     private fun AiCategorization.restore(masked: MaskedText) =
         copy(personName = masked.restore(personName), cleanNote = masked.restore(cleanNote))
 
+
     private fun AiContext.forCloud() = copy(knownPeople = emptyList(), examples = emptyList())
 
     companion object {
         const val COOLDOWN_MILLIS = 60_000L
         private const val SEPARATOR = "\n---\n"
+        private const val RATE_LIMIT = 429
         private val BUSINESS_WORDS = setOf("CONG", "CTY", "TNHH", "JSC", "SHOP", "STORE", "MART", "BUS", "PAY", "BANK", "CO", "LTD")
 
         fun AppError.isRateLimit(): Boolean = this is AppError.Network && code == 429

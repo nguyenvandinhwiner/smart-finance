@@ -35,7 +35,8 @@ enum class AppFeature(val defaultEnabled: Boolean) {
     DEBT_BOOK(true),
     INVESTMENT(true),
     FIRE_TRACKER(true),
-    AI_CHAT(true),
+    /** Gợi ý danh mục cha–con & ngân sách bằng AI (D100); thay "Gợi ý cắt giảm" đã gỡ. */
+    SMART_SUGGESTIONS(true),
     BANK_NOTIFICATION_SCAN(false),
     DRIVE_SYNC(false),
 }

@@ -8,6 +8,10 @@ data class ImportReport(
     val createdAccounts: List<String>,
     val createdCategories: List<String>,
     val issues: List<ImportIssue>,
+    /** Ví/sổ tiết kiệm được khôi phục cài đặt (loại, lãi suất, kỳ hạn…) từ sheet "Tài Khoản". */
+    val restoredAccounts: Int = 0,
+    /** Khoản đầu tư thêm từ sheet "Đầu Tư" (khoản đã có thì bỏ qua). */
+    val restoredInvestments: Int = 0,
 )
 
 /** Dòng không nhập được; chỉ chứa số dòng và lý do, không chứa nội dung giao dịch. */
@@ -19,6 +23,8 @@ data class DriveSyncSettings(
     val folderPath: String = DEFAULT_DRIVE_FOLDER,
     val accountEmail: String? = null,
     val lastSyncAt: Long? = null,
+    /** Người dùng đã chủ động đăng xuất: các màn hình hiển thị số liệu về 0 tới khi đăng nhập lại (dữ liệu trên máy giữ nguyên). */
+    val signedOut: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_DRIVE_FOLDER = "Tai chinh va dau tu/tai chinh ca nhan"

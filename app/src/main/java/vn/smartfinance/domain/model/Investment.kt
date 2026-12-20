@@ -10,6 +10,9 @@ enum class AssetClass(val label: String, val unitLabel: String) {
 
     /** Lớp định giá theo thị trường (số lượng × giá); Tiết kiệm tính theo lãi suất. */
     val isMarket: Boolean get() = this != SAVING
+
+    /** Có nguồn giá tự động (D42); Vàng vẫn nhập tay vì giá SJC/nhẫn khác nhau theo nơi bán. */
+    val hasAutoPrice: Boolean get() = this == STOCK || this == CRYPTO
 }
 
 /**
@@ -35,4 +38,8 @@ data class Investment(
     val termMonths: Int = 0,
     val note: String? = null,
     val updatedAt: Long,
+    /** Mã giao dịch để tự lấy giá (FPT, BTC, bitcoin…); null ⇒ thử dùng [name] (D42). */
+    val symbol: String? = null,
+    /** Thời điểm giá [unitPrice] được tự cập nhật từ thị trường; null = giá do người dùng nhập. */
+    val priceAt: Long? = null,
 )

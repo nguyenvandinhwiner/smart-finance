@@ -32,14 +32,25 @@ class CaptureSettingsStore @Inject constructor(private val dataStore: DataStore<
             reminderHour = p[REMINDER_HOUR] ?: CaptureSettings.DEFAULT_REMINDER_HOUR,
             reminderMinute = p[REMINDER_MINUTE] ?: CaptureSettings.DEFAULT_REMINDER_MINUTE,
             screenshotOcrEnabled = p[OCR_ENABLED] ?: false,
+            screenshotScanHour = p[SCAN_HOUR] ?: CaptureSettings.DEFAULT_SCREENSHOT_HOUR,
+            screenshotScanMinute = p[SCAN_MINUTE] ?: CaptureSettings.DEFAULT_SCREENSHOT_MINUTE,
             remoteRulesUrl = p[RULES_URL],
         )
     }
 
     override suspend fun setReminderTime(hour: Int, minute: Int): AppResult<Unit> {
-        if (hour !in 0..23 || minute !in 0..59) return AppResult.Failure(AppError.Validation("Giờ không hợp lệ"))
+        if (!validTime(hour, minute)) return invalidTime()
         return edit { it[REMINDER_HOUR] = hour; it[REMINDER_MINUTE] = minute }
     }
+
+    override suspend fun setScreenshotScanTime(hour: Int, minute: Int): AppResult<Unit> {
+        if (!validTime(hour, minute)) return invalidTime()
+        return edit { it[SCAN_HOUR] = hour; it[SCAN_MINUTE] = minute }
+    }
+
+    private fun validTime(hour: Int, minute: Int) = hour in 0..23 && minute in 0..59
+
+    private fun invalidTime(): AppResult<Unit> = AppResult.Failure(AppError.Validation("Giờ không hợp lệ"))
 
     override suspend fun setScreenshotOcrEnabled(enabled: Boolean) = edit { it[OCR_ENABLED] = enabled }
 
@@ -53,6 +64,11 @@ class CaptureSettingsStore @Inject constructor(private val dataStore: DataStore<
 
     suspend fun setLastScreenshotSeconds(seconds: Long) = edit { it[LAST_SCREENSHOT] = seconds }
 
+    /** Đã cảnh báo lần mất quyền Truy cập thông báo hiện tại chưa (D106). */
+    suspend fun accessLostAlerted(): Boolean = prefs.first()[ACCESS_LOST_ALERTED] ?: false
+
+    suspend fun setAccessLostAlerted(alerted: Boolean) = edit { it[ACCESS_LOST_ALERTED] = alerted }
+
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit): AppResult<Unit> =
         ioCall { dataStore.edit(block); Unit }
 
@@ -60,7 +76,10 @@ class CaptureSettingsStore @Inject constructor(private val dataStore: DataStore<
         val REMINDER_HOUR = intPreferencesKey("capture_reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("capture_reminder_minute")
         val OCR_ENABLED = booleanPreferencesKey("capture_screenshot_ocr")
+        val SCAN_HOUR = intPreferencesKey("capture_screenshot_scan_hour")
+        val SCAN_MINUTE = intPreferencesKey("capture_screenshot_scan_minute")
         val RULES_URL = stringPreferencesKey("capture_remote_rules_url")
         val LAST_SCREENSHOT = longPreferencesKey("capture_last_screenshot_sec")
+        val ACCESS_LOST_ALERTED = booleanPreferencesKey("capture_access_lost_alerted")
     }
 }

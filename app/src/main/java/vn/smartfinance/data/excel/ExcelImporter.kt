@@ -17,16 +17,24 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Nhập `finance_assist_records.xlsx` vào một hồ sơ trong MỘT DB transaction:
- * tìm/tạo Ví theo tên, tìm/tạo Danh Mục theo tên (ưu tiên danh mục con), chống trùng bằng [DedupChecker].
+ * Nhập `finance_assist_records.xlsx` vào một hồ sơ trong MỘT DB transaction: khôi phục sheet "Tài Khoản"/"Đầu Tư"
+ * nếu có ([HoldingsRestorer]), tìm/tạo Ví theo tên, tìm/tạo Danh Mục theo tên (ưu tiên danh mục con), chống trùng bằng [DedupChecker].
  * Ném exception khi lỗi — [ExcelRepositoryImpl] bọc thành AppResult.
  */
 @Singleton
 class ExcelImporter @Inject constructor(private val db: AppDatabase) {
 
     suspend fun import(profileId: Long, input: InputStream): ImportReport {
-        val sheet = RecordRowMapper.map(input.use(XlsxReader::readFirstSheet))
+        val sheets = input.use(XlsxReader::readSheets)
+        val sheet = RecordRowMapper.map(sheets.values.first())
+        val now = System.currentTimeMillis()
+        val savedAccounts = HoldingsSheets.find(sheets, HoldingsSheets.ACCOUNTS)?.let { HoldingsSheets.parseAccounts(it, profileId) }.orEmpty()
+        val savedInvestments = HoldingsSheets.find(sheets, HoldingsSheets.INVESTMENTS)
+            ?.let { HoldingsSheets.parseInvestments(it, profileId, now) }.orEmpty()
         return db.withTransaction {
+            val holdings = HoldingsRestorer(db)
+            // Tài khoản trước: sổ tiết kiệm có đúng loại/lãi suất trước khi giao dịch được gắn vào.
+            val restored = holdings.restoreAccounts(profileId, savedAccounts)
             val accounts = resolveAccounts(profileId, sheet.records.map { it.second.wallet })
             val categories = resolveCategories(profileId, sheet.records.map { it.second })
             val entities = sheet.records.map { (_, row) ->
@@ -37,9 +45,11 @@ class ExcelImporter @Inject constructor(private val db: AppDatabase) {
                 inserted = inserted,
                 skippedDuplicates = entities.size - inserted,
                 repairedRows = sheet.repairedRows,
-                createdAccounts = accounts.created,
+                createdAccounts = restored.created + accounts.created,
                 createdCategories = categories.created,
                 issues = sheet.issues,
+                restoredAccounts = restored.restored,
+                restoredInvestments = holdings.restoreInvestments(profileId, savedInvestments),
             )
         }
     }

@@ -1,5 +1,7 @@
 package vn.smartfinance.domain.ai
 
+import vn.smartfinance.core.common.AppError
+
 import vn.smartfinance.domain.model.CategoryKind
 
 /** Bộ xử lý AI. Thêm nhà cung cấp mới = thêm hằng + một [AiProvider] (Hilt `@IntoSet`). */
@@ -21,11 +23,17 @@ data class AiProviderSettings(
     val baseUrl: String? = null,
     /** Model cho tác vụ tần suất cao (phân loại, tách câu nhập nhanh). */
     val fastModel: String,
-    /** Model cho Hỏi đáp & Phân tích tài chính chuyên sâu. */
+    /** Model cho tác vụ phân tích (Gợi ý danh mục & ngân sách, D100). */
     val smartModel: String,
     val hasKey: Boolean = false,
 ) {
     fun modelFor(task: AiTask): String = if (task == AiTask.ANALYZE) smartModel else fastModel
+
+    /** Thứ tự model thử khi máy chủ quá tải: tác vụ phân tích lùi về model nhanh. */
+    fun modelsFor(task: AiTask): List<String> = listOf(modelFor(task), fastModel).distinct()
+
+    /** Các model khác nhau cần kiểm tra khi bấm "Kiểm tra kết nối". */
+    fun models(): List<String> = listOf(fastModel, smartModel).distinct()
 }
 
 data class AiSettings(
@@ -87,5 +95,8 @@ data class AiDraftEntry(
     val wallet: WalletHint?,
 )
 
-/** Kết quả kèm bộ xử lý đã thực sự trả lời (hiển thị cho người dùng). */
-data class AiResult<T>(val value: T, val provider: AiProviderId)
+/**
+ * Kết quả kèm bộ xử lý đã thực sự trả lời (hiển thị cho người dùng).
+ * [cloudError] = lỗi của AI cloud đã cấu hình khi phải lùi về Offline (để báo "Gemini lỗi: …").
+ */
+data class AiResult<T>(val value: T, val provider: AiProviderId, val cloudError: AppError? = null)

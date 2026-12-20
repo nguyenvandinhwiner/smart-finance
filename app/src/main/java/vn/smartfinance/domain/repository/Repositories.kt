@@ -31,6 +31,9 @@ interface AccountRepository {
     fun observeAccounts(profileId: Long): Flow<List<Account>>
     suspend fun save(account: Account): AppResult<Long>
     suspend fun setArchived(profileId: Long, accountId: Long, archived: Boolean): AppResult<Unit>
+    suspend fun countTransactions(profileId: Long, accountId: Long): AppResult<Int>
+    /** [moveToId] khác null ⇒ giao dịch chuyển sang ví đó; null ⇒ xoá cả giao dịch. Tất cả hoặc không gì cả. */
+    suspend fun delete(profileId: Long, accountId: Long, moveToId: Long?): AppResult<Unit>
 }
 
 interface CategoryRepository {
@@ -55,6 +58,10 @@ interface TransactionRepository {
     suspend fun addAll(transactions: List<Transaction>): AppResult<List<Long>>
     suspend fun update(transaction: Transaction): AppResult<Unit>
     suspend fun delete(profileId: Long, transactionId: Long): AppResult<Unit>
+    /** Xoá nhiều giao dịch trong một câu lệnh (một DB transaction); trả số dòng đã xoá. */
+    suspend fun deleteAll(profileId: Long, transactionIds: List<Long>): AppResult<Int>
+    /** Chuyển nhiều giao dịch sang danh mục [categoryId] trong một câu lệnh; trả số dòng đã đổi. */
+    suspend fun recategorize(profileId: Long, transactionIds: List<Long>, categoryId: Long): AppResult<Int>
 }
 
 interface BudgetRepository {

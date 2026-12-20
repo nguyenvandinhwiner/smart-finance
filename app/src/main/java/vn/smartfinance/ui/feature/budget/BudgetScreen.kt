@@ -1,5 +1,7 @@
 package vn.smartfinance.ui.feature.budget
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,11 +46,10 @@ import vn.smartfinance.domain.finance.CategorySpend
 import vn.smartfinance.domain.model.CategoryKind
 import vn.smartfinance.ui.components.CategoryBadge
 import vn.smartfinance.ui.components.CategoryPickerDialog
-import vn.smartfinance.ui.components.appZone
 import java.time.YearMonth
 
 @Composable
-fun BudgetScreen(viewModel: BudgetViewModel = hiltViewModel()) {
+fun BudgetScreen(onBack: (() -> Unit)? = null, openSuggest: (() -> Unit)? = null, viewModel: BudgetViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var picking by remember { mutableStateOf(false) }
@@ -57,7 +58,12 @@ fun BudgetScreen(viewModel: BudgetViewModel = hiltViewModel()) {
     }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { MonthHeader("Ngân Sách", state.month, viewModel::shiftMonth) }
+            item { MonthHeader("Ngân Sách", state.month, viewModel::shiftMonth, onBack) }
+            openSuggest?.let { open ->
+                item {
+                    OutlinedButton(onClick = open, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text("Gợi ý hạn mức bằng AI") }
+                }
+            }
             state.overview?.let { overview -> budgetItems(overview, viewModel) }
         }
         ExtendedFloatingActionButton(
@@ -65,7 +71,7 @@ fun BudgetScreen(viewModel: BudgetViewModel = hiltViewModel()) {
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
             text = { Text("Ngân sách") },
             containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = Color.White,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
@@ -86,11 +92,10 @@ fun BudgetScreen(viewModel: BudgetViewModel = hiltViewModel()) {
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.budgetItems(overview: BudgetOverview, viewModel: BudgetViewModel) {
-    val time = overview.timeFraction.toFloat().takeIf { overview.month == YearMonth.now(appZone) }
     item {
         val total = overview.total
         if (total != null) {
-            TotalCard(total, time) { viewModel.openEditor(null, total.budgetId, total.limit) }
+            TotalCard(total) { viewModel.openEditor(null, total.budgetId, total.limit) }
         } else {
             TextButton(onClick = { viewModel.openEditor(null, null, null) }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Text("+ Đặt ngân sách tổng cho tháng")
@@ -101,7 +106,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.budgetItems(overview:
         item { EmptyHint() }
     }
     items(overview.lines, key = { "${it.category?.id}-${it.isChild}" }) { line ->
-        BudgetRow(line, time) { viewModel.openEditor(line.category?.id, line.budgetId, line.limit) }
+        BudgetRow(line) { viewModel.openEditor(line.category?.id, line.budgetId, line.limit) }
     }
     if (overview.unbudgeted.isNotEmpty()) {
         item {
@@ -115,8 +120,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.budgetItems(overview:
 }
 
 @Composable
-fun MonthHeader(title: String, month: YearMonth, onShift: (Long) -> Unit) {
+fun MonthHeader(title: String, month: YearMonth, onShift: (Long) -> Unit, onBack: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        onBack?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Quay lại Cài đặt") } }
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp).weight(1f))
         TextButton(onClick = { onShift(-1) }) { Text("‹") }
         Text("Tháng ${month.monthValue}/${month.year}", style = MaterialTheme.typography.titleMedium)
@@ -125,20 +131,20 @@ fun MonthHeader(title: String, month: YearMonth, onShift: (Long) -> Unit) {
 }
 
 @Composable
-private fun TotalCard(line: BudgetLine, time: Float?, onClick: () -> Unit) {
+private fun TotalCard(line: BudgetLine, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Tổng chi tiêu tháng", style = MaterialTheme.typography.labelLarge)
             Text(Money.format(line.spent), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
                 color = paceColor(line.pace))
-            BudgetProgressBar(ratio(line), time, line.pace)
+            BudgetProgressBar(ratio(line))
             StatusLine(line)
         }
     }
 }
 
 @Composable
-private fun BudgetRow(line: BudgetLine, time: Float?, onClick: () -> Unit) {
+private fun BudgetRow(line: BudgetLine, onClick: () -> Unit) {
     val category = line.category ?: return
     val start = if (line.isChild) 48.dp else 16.dp
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = start, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
@@ -153,7 +159,7 @@ private fun BudgetRow(line: BudgetLine, time: Float?, onClick: () -> Unit) {
                 )
             }
             if (line.limit != null) {
-                BudgetProgressBar(ratio(line), time, line.pace)
+                BudgetProgressBar(ratio(line))
                 StatusLine(line)
             } else {
                 Text("Chưa đặt hạn mức cho cả nhóm — bấm để đặt", style = MaterialTheme.typography.bodySmall,

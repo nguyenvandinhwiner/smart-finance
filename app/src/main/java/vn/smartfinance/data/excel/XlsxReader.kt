@@ -13,19 +13,25 @@ data class SheetRow(val number: Int, val cells: List<String?>)
 
 /**
  * Bộ đọc `.xlsx` tối giản, không phụ thuộc thư viện ngoài (ZipInputStream + SAX có sẵn trên Android/JVM).
- * Hỗ trợ ô inline string, shared string, số, boolean, công thức đã tính (`str`). Chỉ đọc sheet đầu tiên.
+ * Hỗ trợ ô inline string, shared string, số, boolean, công thức đã tính (`str`).
  * Ném [IOException] khi tệp hỏng — tầng gọi bọc thành AppResult.
  */
 object XlsxReader {
     private const val MAX_PART_BYTES = 64L * 1024 * 1024 // chặn "zip bomb"
     private const val DEFAULT_SHEET = "xl/worksheets/sheet1.xml"
 
-    fun readFirstSheet(input: InputStream): List<SheetRow> {
+    fun readFirstSheet(input: InputStream): List<SheetRow> = readSheets(input).values.first()
+
+    /** Mọi sheet theo thứ tự trong workbook (tên → dòng); sheet đầu tiên luôn có, thiếu thì ném [IOException]. */
+    fun readSheets(input: InputStream): Map<String, List<SheetRow>> {
         val parts = readParts(input)
-        val sheetPath = resolveFirstSheet(parts)
-        val sheet = parts[sheetPath] ?: throw IOException("Không tìm thấy sheet trong tệp")
         val shared = parts["xl/sharedStrings.xml"]?.let(::parseSharedStrings).orEmpty()
-        return SheetHandler(shared).also { parse(sheet, it) }.rows
+        val result = LinkedHashMap<String, List<SheetRow>>()
+        resolveSheets(parts).forEach { (name, path) ->
+            parts[path]?.let { bytes -> result[name] = SheetHandler(shared).also { parse(bytes, it) }.rows }
+        }
+        if (result.isEmpty()) throw IOException("Không tìm thấy sheet trong tệp")
+        return result
     }
 
     private fun readParts(input: InputStream): Map<String, ByteArray> {
@@ -57,20 +63,24 @@ object XlsxReader {
         return out.toByteArray()
     }
 
-    /** workbook.xml → r:id của sheet đầu → workbook.xml.rels → đường dẫn sheet. */
-    private fun resolveFirstSheet(parts: Map<String, ByteArray>): String {
-        val workbook = parts["xl/workbook.xml"] ?: return DEFAULT_SHEET
-        var relId: String? = null
+    /** workbook.xml → (tên, r:id) từng sheet → workbook.xml.rels → đường dẫn; thiếu workbook thì dùng sheet1. */
+    private fun resolveSheets(parts: Map<String, ByteArray>): List<Pair<String, String>> {
+        val workbook = parts["xl/workbook.xml"] ?: return listOf("" to DEFAULT_SHEET)
+        val sheets = ArrayList<Pair<String, String?>>()
         parse(workbook, elementHandler { name, attrs ->
-            if (name == "sheet" && relId == null) relId = attrs.valueOf("id")
+            if (name == "sheet") sheets.add(attrs.valueOf("name").orEmpty() to attrs.valueOf("id"))
         })
-        val rels = parts["xl/_rels/workbook.xml.rels"] ?: return DEFAULT_SHEET
-        var target: String? = null
-        parse(rels, elementHandler { name, attrs ->
-            if (name == "Relationship" && attrs.valueOf("Id") == relId) target = attrs.valueOf("Target")
-        })
-        val path = target ?: return DEFAULT_SHEET
-        return if (path.startsWith("/")) path.trimStart('/') else "xl/$path"
+        val targets = HashMap<String, String>()
+        parts["xl/_rels/workbook.xml.rels"]?.let { rels ->
+            parse(rels, elementHandler { name, attrs ->
+                if (name == "Relationship") attrs.valueOf("Target")?.let { target -> targets[attrs.valueOf("Id").orEmpty()] = target }
+            })
+        }
+        if (sheets.isEmpty()) return listOf("" to DEFAULT_SHEET)
+        return sheets.mapIndexed { index, (name, relId) ->
+            val path = targets[relId] ?: if (index == 0) DEFAULT_SHEET else "worksheets/sheet${index + 1}.xml"
+            name to if (path.startsWith("/")) path.trimStart('/') else if (path.startsWith("xl/")) path else "xl/$path"
+        }
     }
 
     private fun parseSharedStrings(bytes: ByteArray): List<String> {

@@ -4,12 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import vn.smartfinance.core.common.AppError
 import vn.smartfinance.core.common.AppResult
+import vn.smartfinance.data.ai.providers.CUT_OFF
 import vn.smartfinance.data.ai.providers.ClaudeAiProvider
 import vn.smartfinance.data.ai.providers.CloudPrompts
 import vn.smartfinance.data.ai.providers.GeminiAiProvider
 import vn.smartfinance.domain.ai.AiCategoryOption
 import vn.smartfinance.domain.ai.AiContext
+import vn.smartfinance.domain.ai.AiProviderSettings
 import vn.smartfinance.domain.ai.WalletHint
 import vn.smartfinance.domain.model.CategoryKind
 
@@ -26,6 +29,19 @@ class CloudResponseTest {
         val ok = """{"stop_reason":"end_turn","content":[{"type":"text","text":"{}"}]}"""
         assertEquals("{}", (ClaudeAiProvider.extractText(ok) as AppResult.Success).data)
         assertTrue(ClaudeAiProvider.extractText("""{"stop_reason":"refusal","content":[]}""") is AppResult.Failure)
+    }
+
+    @Test fun `phan hoi bi cat vi het token bao loi ro rang thay vi JSON do dang`() {
+        val gemini = """{"candidates":[{"content":{"parts":[{"text":"{\"summary\":\"ab"}]},"finishReason":"MAX_TOKENS"}]}"""
+        val geminiError = GeminiAiProvider.extractText(gemini) as AppResult.Failure
+        assertEquals(AppError.Validation(CUT_OFF), geminiError.error)
+        val claude = """{"stop_reason":"max_tokens","content":[{"type":"text","text":"{\"summary"}]}"""
+        assertEquals(AppError.Validation(CUT_OFF), (ClaudeAiProvider.extractText(claude) as AppResult.Failure).error)
+    }
+
+    @Test fun `kiem tra ket noi gom ca model nhanh va model phan tich`() {
+        assertEquals(listOf("a", "b"), AiProviderSettings(fastModel = "a", smartModel = "b").models())
+        assertEquals(listOf("a"), AiProviderSettings(fastModel = "a", smartModel = "a").models())
     }
 
     @Test fun `entries are validated against the profile categories`() {

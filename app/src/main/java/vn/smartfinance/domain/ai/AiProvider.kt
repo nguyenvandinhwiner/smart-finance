@@ -3,8 +3,8 @@ package vn.smartfinance.domain.ai
 import kotlinx.coroutines.flow.Flow
 import vn.smartfinance.core.common.AppError
 import vn.smartfinance.core.common.AppResult
-import vn.smartfinance.domain.ai.chat.ChatFacts
-import vn.smartfinance.domain.ai.chat.ChatQuery
+import vn.smartfinance.domain.ai.advice.AdviceInput
+import vn.smartfinance.domain.ai.advice.AdvicePlan
 
 /**
  * Điểm mở rộng AI (ARCHITECTURE.md §5.2). Provider cloud chỉ nhận văn bản ĐÃ che bởi [AiOrchestrator];
@@ -18,11 +18,11 @@ interface AiProvider {
 
     suspend fun parseEntries(text: String, context: AiContext, endpoint: AiEndpoint?): AppResult<List<AiDraftEntry>>
 
-    /** Hỏi đáp: hiểu câu hỏi thành truy vấn có kiểu. Provider không hỗ trợ ⇒ Orchestrator dùng bộ Offline. */
-    suspend fun planQuestion(question: String, context: AiContext, endpoint: AiEndpoint?): AppResult<ChatQuery> = UNSUPPORTED
-
-    /** Hỏi đáp: diễn giải dữ kiện ĐÃ TÍNH SẴN thành câu trả lời tiếng Việt (không được tự thêm số liệu). */
-    suspend fun explain(question: String, facts: ChatFacts, endpoint: AiEndpoint?): AppResult<String> = UNSUPPORTED
+    /**
+     * Gợi ý danh mục cha–con và hạn mức ngân sách (D100) từ số liệu ĐÃ TÍNH SẴN trên máy.
+     * Kết quả chỉ là đề xuất: `AdviceReview` kiểm tra lại trước khi hiện cho người dùng.
+     */
+    suspend fun advise(input: AdviceInput, endpoint: AiEndpoint?): AppResult<AdvicePlan> = UNSUPPORTED
 
     /** Request nhẹ (không tốn token nếu API cho phép) để kiểm tra key + model. */
     suspend fun ping(endpoint: AiEndpoint): AppResult<Unit>

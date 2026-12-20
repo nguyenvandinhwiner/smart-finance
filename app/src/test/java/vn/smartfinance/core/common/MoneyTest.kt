@@ -52,4 +52,26 @@ class MoneyTest {
         assertEquals("0,0%", Money.percent(0.0))
         assertEquals("-12,3%", Money.percent(-12.34))
     }
+
+    @Test
+    fun `doc so du co dau va so 0`() {
+        assertEquals(0L, Money.parseSigned("0"))
+        assertEquals(-500_000L, Money.parseSigned("-500k"))
+        assertEquals(-1_200_000L, Money.parseSigned("−1,2tr"))
+        assertEquals(2_000_000L, Money.parseSigned("2.000.000"))
+        assertEquals(null, Money.parseSigned("-"))
+        assertEquals(null, Money.parseSigned("abc"))
+    }
+
+    @Test
+    fun quickAmountsSuggestThousandsToMillions() {
+        assertEquals(listOf(5_000L, 50_000L, 500_000L, 5_000_000L), Money.quickAmounts("5"))
+        assertEquals(listOf(15_000L, 150_000L, 1_500_000L, 15_000_000L), Money.quickAmounts(" 15 "))
+        assertEquals(listOf(1_500_000L, 15_000_000L, 150_000_000L, 1_500_000_000L), Money.quickAmounts("1500"))
+        assertEquals(emptyList<Long>(), Money.quickAmounts("50k"))
+        assertEquals(emptyList<Long>(), Money.quickAmounts("1,5"))
+        assertEquals(emptyList<Long>(), Money.quickAmounts("12000"))
+        assertEquals(emptyList<Long>(), Money.quickAmounts("0"))
+        assertEquals(emptyList<Long>(), Money.quickAmounts(""))
+    }
 }

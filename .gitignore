@@ -14,3 +14,6 @@ keystore.properties
 # Dữ liệu tài chính thật — không đưa vào git (kho có thể được đẩy lên GitHub để phát hành APK)
 finance_assist_records.xlsx
 *.apk
+
+# Cờ tạm của hook Claude (đánh dấu có sửa Kotlin)
+.claude/.kotlin-dirty

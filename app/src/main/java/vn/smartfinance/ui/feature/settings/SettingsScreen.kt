@@ -37,10 +37,10 @@ import javax.inject.Inject
 
 /** Cờ tính năng hiển thị ở Cài đặt. DRIVE_SYNC do màn Dữ Liệu quản lý (gắn với việc kết nối Drive). */
 private val TOGGLES = listOf(
-    AppFeature.DEBT_BOOK to ("Sổ Nợ" to "Tab Sổ Nợ và thẻ Sổ nợ ở Tổng quan"),
+    AppFeature.DEBT_BOOK to ("Sổ Nợ" to "Mục Sổ Nợ & Cho Vay (tab Cài đặt) và ô Sổ nợ ở tab Ví"),
     AppFeature.INVESTMENT to ("Đầu Tư" to "Chứng khoán, tiết kiệm, vàng, crypto + Tổng Tài Sản Ròng Toàn Diện"),
     AppFeature.FIRE_TRACKER to ("Tự do Tài chính (FIRE)" to "FI Number theo 3 mức rút vốn, dự phóng số năm còn lại"),
-    AppFeature.AI_CHAT to ("Hỏi đáp AI" to "Hỏi trực tiếp về chi tiêu, thu nhập, khoản nợ của bạn"),
+    AppFeature.SMART_SUGGESTIONS to ("Gợi ý thông minh (AI)" to "Gợi ý danh mục cha–con và ngân sách theo cách bạn chi tiêu"),
     AppFeature.BANK_NOTIFICATION_SCAN to ("Quét tự động" to "Đọc thông báo ngân hàng/ví, SMS & OCR ảnh biên lai"),
 )
 
@@ -79,7 +79,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val flags by viewModel.flags.collectAsStateWithLifecycle()
-    Scaffold(topBar = { BackTopBar("Cài Đặt", "Khác", onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar("Tuỳ chỉnh", "Cài đặt", onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             SectionTitle("Tính năng")
             TOGGLES.forEach { (feature, texts) ->

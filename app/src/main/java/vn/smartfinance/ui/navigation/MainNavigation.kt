@@ -4,21 +4,15 @@ import android.net.Uri
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,7 +41,7 @@ import vn.smartfinance.domain.repository.ProfileRepository
 import vn.smartfinance.domain.usecase.EntryType
 import vn.smartfinance.ui.feature.addtx.AddTransactionScreen
 import vn.smartfinance.ui.feature.addtx.AddTransactionViewModel
-import vn.smartfinance.ui.feature.aichat.AiChatScreen
+import vn.smartfinance.ui.feature.suggest.SmartAdviceScreen
 import vn.smartfinance.ui.feature.aisettings.AiSettingsScreen
 import vn.smartfinance.ui.feature.budget.BudgetScreen
 import vn.smartfinance.ui.feature.capture.CaptureSetupScreen
@@ -55,9 +49,12 @@ import vn.smartfinance.ui.feature.data.DataScreen
 import vn.smartfinance.ui.feature.debt.DebtBookActions
 import vn.smartfinance.ui.feature.debt.DebtBookScreen
 import vn.smartfinance.ui.feature.fire.FireScreen
+import vn.smartfinance.ui.feature.networth.NetWorthScreen
+import vn.smartfinance.ui.feature.report.StatsScreen
 import vn.smartfinance.ui.feature.home.HomeActions
 import vn.smartfinance.ui.feature.home.HomeScreen
 import vn.smartfinance.ui.feature.invest.InvestScreen
+import vn.smartfinance.ui.feature.lock.SecurityScreen
 import vn.smartfinance.ui.feature.more.MoreActions
 import vn.smartfinance.ui.feature.more.MoreScreen
 import vn.smartfinance.ui.feature.report.ReportScreen
@@ -91,8 +88,8 @@ private fun Map<AppFeature, Boolean>.on(feature: AppFeature) = this[feature] ?: 
 
 private object Routes {
     const val HOME = "home"
-    const val DEBT = "debt"
-    const val BUDGET = "budget"
+    const val DEBT = "more/debt"
+    const val BUDGET = "more/budget"
     const val REPORT = "report"
     const val MORE = "more"
     const val DATA = "more/data"
@@ -101,9 +98,12 @@ private object Routes {
     const val CAPTURE = "more/settings/capture"
     const val AI = "more/settings/ai"
     const val UPDATE = "more/settings/update"
-    const val INVEST = "more/invest"
+    const val INVEST = "invest"
     const val FIRE = "more/fire"
-    const val CHAT = "more/chat"
+    const val NET_WORTH = "home/networth"
+    const val STATS = "report/stats"
+    const val SUGGEST = "more/suggest"
+    const val SECURITY = "more/security"
     const val REVIEW = "review"
     const val ACCOUNTS = "accounts/{${AccountsViewModel.ARG_TYPE}}"
     const val TX = "tx?${AddTransactionViewModel.ARG_ID}={${AddTransactionViewModel.ARG_ID}}" +
@@ -119,8 +119,6 @@ private object Routes {
     }
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
-
 @Composable
 fun MainNavigation(openReview: Boolean, onReviewOpened: () -> Unit, viewModel: MainViewModel = hiltViewModel()) {
     val nav = rememberNavController()
@@ -132,33 +130,23 @@ fun MainNavigation(openReview: Boolean, onReviewOpened: () -> Unit, viewModel: M
         }
     }
     val features by viewModel.features.collectAsStateWithLifecycle()
-    val debtEnabled = features.on(AppFeature.DEBT_BOOK)
-    val tabs = listOfNotNull(
-        Tab(Routes.HOME, "Tổng quan", Icons.Filled.Home),
-        Tab(Routes.BUDGET, "Ngân Sách", Icons.Filled.ShoppingCart),
-        Tab(Routes.REPORT, "Báo Cáo", Icons.Filled.DateRange),
-        Tab(Routes.DEBT, "Sổ Nợ", Icons.Filled.Person).takeIf { debtEnabled },
-        Tab(Routes.MORE, "Khác", Icons.Filled.MoreVert),
+    // Theo mẫu `giao dien/`: Tổng quan · Báo cáo · (+) · Đầu tư · Cài đặt. Ngân Sách và Sổ Nợ nằm trong tab Cài đặt.
+    val left = listOf(Tab(Routes.HOME, "Tổng quan", Icons.Outlined.AccountBalanceWallet), Tab(Routes.REPORT, "Báo cáo", Icons.Outlined.BarChart))
+    val right = listOfNotNull(
+        Tab(Routes.INVEST, "Đầu tư", Icons.AutoMirrored.Outlined.TrendingUp).takeIf { features.on(AppFeature.INVESTMENT) },
+        Tab(Routes.MORE, "Cài đặt", Icons.Outlined.Settings),
     )
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
-    Scaffold(bottomBar = { if (tabs.any { it.route == route }) BottomBar(nav, tabs, route) }) { padding ->
+    Scaffold(
+        bottomBar = {
+            if ((left + right).any { it.route == route }) {
+                BottomTabBar(left, right, route, onSelect = nav::switchTab, onAdd = { nav.navigate(Routes.tx()) })
+            }
+        },
+    ) { padding ->
         // Scaffold ngoài đã chừa status/navigation bar: đánh dấu đã dùng để Scaffold của từng màn không chừa lần hai.
         NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             mainGraph(nav, features)
-        }
-    }
-}
-
-@Composable
-private fun BottomBar(nav: NavHostController, tabs: List<Tab>, route: String?) {
-    NavigationBar {
-        tabs.forEach { tab ->
-            NavigationBarItem(
-                selected = route == tab.route,
-                onClick = { nav.switchTab(tab.route) },
-                icon = { Icon(tab.icon, contentDescription = null) },
-                label = { Text(tab.label, maxLines = 1) },
-            )
         }
     }
 }
@@ -177,15 +165,22 @@ private fun androidx.navigation.NavGraphBuilder.mainGraph(nav: NavHostController
             HomeActions(
                 openWallets = { nav.navigate(Routes.accounts(AccountType.WALLET)) },
                 openSavings = { nav.navigate(Routes.accounts(AccountType.SAVING)) },
-                openDebtBook = { if (debtEnabled) nav.switchTab(Routes.DEBT) },
-                addTransaction = { nav.navigate(Routes.tx()) },
+                openDebtBook = { if (debtEnabled) nav.navigate(Routes.DEBT) },
+                openBudget = { nav.navigate(Routes.BUDGET) },
+                openReport = { nav.switchTab(Routes.REPORT) },
                 editTransaction = { nav.navigate(Routes.tx(id = it)) },
                 openReview = { nav.navigate(Routes.REVIEW) },
+                openNetWorth = { nav.navigate(Routes.NET_WORTH) },
+                openInvest = { if (features.on(AppFeature.INVESTMENT)) nav.switchTab(Routes.INVEST) },
             ),
         )
     }
-    composable(Routes.BUDGET) { BudgetScreen() }
-    composable(Routes.REPORT) { ReportScreen(onEditTransaction = { nav.navigate(Routes.tx(id = it)) }) }
+    composable(Routes.NET_WORTH) { NetWorthScreen(onBack = back) }
+    composable(Routes.STATS) { StatsScreen(onBack = back, onEditTransaction = { nav.navigate(Routes.tx(id = it)) }) }
+    composable(Routes.BUDGET) {
+        BudgetScreen(onBack = back, openSuggest = { nav.navigate(Routes.SUGGEST) }.takeIf { features.on(AppFeature.SMART_SUGGESTIONS) })
+    }
+    composable(Routes.REPORT) { ReportScreen(onEditTransaction = { nav.navigate(Routes.tx(id = it)) }, openStats = { nav.navigate(Routes.STATS) }) }
     composable(Routes.REVIEW) {
         PendingReviewScreen(onBack = back, onEditDetails = { nav.navigate(Routes.tx(id = it)) })
     }
@@ -194,6 +189,7 @@ private fun androidx.navigation.NavGraphBuilder.mainGraph(nav: NavHostController
             DebtBookActions(
                 addDebt = { person -> nav.navigate(Routes.tx(type = EntryType.DEBT, person = person)) },
                 editTransaction = { nav.navigate(Routes.tx(id = it)) },
+                back = back,
             ),
         )
     }
@@ -202,13 +198,16 @@ private fun androidx.navigation.NavGraphBuilder.mainGraph(nav: NavHostController
             MoreActions(
                 openSettings = { nav.navigate(Routes.SETTINGS) },
                 openData = { nav.navigate(Routes.DATA) },
-                openInvest = { nav.navigate(Routes.INVEST) }.takeIf { features.on(AppFeature.INVESTMENT) },
+                openSecurity = { nav.navigate(Routes.SECURITY) },
+                openBudget = { nav.navigate(Routes.BUDGET) },
+                openDebt = { nav.navigate(Routes.DEBT) }.takeIf { debtEnabled },
                 openFire = { nav.navigate(Routes.FIRE) }.takeIf { features.on(AppFeature.FIRE_TRACKER) },
-                openChat = { nav.navigate(Routes.CHAT) }.takeIf { features.on(AppFeature.AI_CHAT) },
+                openSuggest = { nav.navigate(Routes.SUGGEST) }.takeIf { features.on(AppFeature.SMART_SUGGESTIONS) },
             ),
         )
     }
     composable(Routes.DATA) { DataScreen(onBack = back) }
+    composable(Routes.SECURITY) { SecurityScreen(onBack = back) }
     composable(Routes.SETTINGS) {
         SettingsScreen(
             onBack = back,
@@ -219,9 +218,15 @@ private fun androidx.navigation.NavGraphBuilder.mainGraph(nav: NavHostController
         )
     }
     composable(Routes.UPDATE) { UpdateScreen(onBack = back) }
-    composable(Routes.INVEST) { InvestScreen(onBack = back) }
+    composable(Routes.INVEST) {
+        InvestScreen(
+            onBack = null,
+            openFire = { nav.navigate(Routes.FIRE) }.takeIf { features.on(AppFeature.FIRE_TRACKER) },
+            openSavings = { nav.navigate(Routes.accounts(AccountType.SAVING)) },
+        )
+    }
     composable(Routes.FIRE) { FireScreen(onBack = back) }
-    composable(Routes.CHAT) { AiChatScreen(onBack = back) }
+    composable(Routes.SUGGEST) { SmartAdviceScreen(onBack = back) }
     composable(Routes.CAPTURE) { CaptureSetupScreen(onBack = back) }
     composable(Routes.AI) { AiSettingsScreen(onBack = back) }
     composable(Routes.CATEGORIES) { CategoryManagerScreen(onBack = back) }

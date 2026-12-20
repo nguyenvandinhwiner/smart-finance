@@ -16,7 +16,6 @@ object Money {
         return "$sign$digits ₫"
     }
 
-    /** Dạng gọn cho thẻ nhỏ: 1.250.000 → "1,25tr", 45.000 → "45k". */
     /** Phần trăm 1 chữ số thập phân, dấu phẩy kiểu Việt Nam (không phụ thuộc Locale máy): 57,5%. */
     fun percent(value: Double): String {
         val tenths = kotlin.math.round(value * 10).toLong()
@@ -25,6 +24,7 @@ object Money {
         return "$sign${abs / 10},${abs % 10}%"
     }
 
+    /** Dạng gọn cho thẻ nhỏ: 1.250.000 → "1,25tr", 45.000 → "45k". */
     fun compact(amount: Long): String {
         val value = abs(amount)
         val sign = if (amount < 0) "−" else ""
@@ -47,6 +47,28 @@ object Money {
         val number = if (unit != null) text.dropLast(unit.key.length) else text
         val multiplier = unit?.value ?: 1L
         return if (multiplier == 1L) parseGrouped(number) else parseScaled(number, multiplier)
+    }
+
+    /** Như [parse] nhưng nhận cả 0 và số âm ("-500k", "−1,2tr") — dùng cho ô nhập số dư mới. */
+    fun parseSigned(input: String): Long? {
+        val text = input.trim()
+        if (text.isEmpty()) return null
+        val negative = text.startsWith("-") || text.startsWith("−")
+        val body = if (negative) text.drop(1) else text
+        if (body.trim().all { it == '0' } && body.isNotBlank()) return 0
+        return parse(body)?.let { if (negative) -it else it }
+    }
+
+    /**
+     * Gợi ý nhập nhanh khi người dùng mới gõ chữ số (chưa có đơn vị): "5" ⇒ 5.000 · 50.000 · 500.000 · 5.000.000;
+     * "15" ⇒ 15.000 · 150.000 · 1.500.000 · 15.000.000. Gõ đã có k/tr/tỷ hoặc từ 5 chữ số trở lên ⇒ không gợi ý.
+     */
+    fun quickAmounts(input: String): List<Long> {
+        val text = input.trim()
+        if (text.isEmpty() || !text.all(Char::isDigit)) return emptyList()
+        val base = text.trimStart('0').toLongOrNull()?.takeIf { it in 1 until QUICK_MAX_BASE } ?: return emptyList()
+        return generateSequence(THOUSAND) { it * 10 }.take(QUICK_STEPS)
+            .map { base * it }.filter { it in THOUSAND..MAX_AMOUNT && it > base }.toList()
     }
 
     /** Không có đơn vị: dấu "." và "," đều là phân cách hàng nghìn. */
@@ -77,6 +99,8 @@ object Money {
     private const val THOUSAND = 1_000L
     private const val MILLION = 1_000_000L
     private const val BILLION = 1_000_000_000L
+    private const val QUICK_STEPS = 4
+    private const val QUICK_MAX_BASE = 10_000L
 
     /** Trần 1 nghìn tỷ đồng/giao dịch — chặn lỗi gõ nhầm và tràn số. */
     const val MAX_AMOUNT = 1_000_000_000_000L

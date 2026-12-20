@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import vn.smartfinance.domain.model.Account
 import vn.smartfinance.domain.usecase.EntryType
+import vn.smartfinance.domain.usecase.SaveTransactionUseCase
 import vn.smartfinance.ui.components.CategoryPickerDialog
 import vn.smartfinance.ui.components.SinglePickerDialog
 import vn.smartfinance.ui.components.appZone
@@ -45,7 +46,7 @@ fun ClassificationFields(state: AddTransactionUiState, viewModel: AddTransaction
         }
         PickerButton("Danh mục", label) { picker = FieldPicker.CATEGORY }
     }
-    PickerButton(if (transfer) "Từ ví" else "Ví", state.wallets.nameOf(state.walletId)) { picker = FieldPicker.WALLET }
+    PickerButton(walletLabel(state), state.wallets.nameOf(state.walletId)) { picker = FieldPicker.WALLET }
     if (transfer) PickerButton("Đến ví", state.wallets.nameOf(state.toWalletId)) { picker = FieldPicker.TO_WALLET }
 
     when (picker) {
@@ -62,6 +63,13 @@ fun ClassificationFields(state: AddTransactionUiState, viewModel: AddTransaction
         }
         null -> Unit
     }
+}
+
+/** Nói rõ tiền ra/vào ví nào: Chi, Cho vay, Trả nợ ⇒ "Trừ từ ví"; Thu, Đi vay, Thu nợ ⇒ "Nhận vào ví". */
+private fun walletLabel(state: AddTransactionUiState): String = when {
+    state.type == EntryType.TRANSFER -> "Từ ví"
+    state.category?.kind?.let { SaveTransactionUseCase.isPositive(it, state.type) } ?: (state.type == EntryType.INCOME) -> "Nhận vào ví"
+    else -> "Trừ từ ví"
 }
 
 private fun List<Account>.nameOf(id: Long?): String = firstOrNull { it.id == id }?.name ?: "Chọn ví"

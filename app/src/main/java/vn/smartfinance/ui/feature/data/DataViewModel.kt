@@ -12,14 +12,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.smartfinance.core.common.AppResult
-import vn.smartfinance.domain.model.AppFeature
 import vn.smartfinance.domain.model.DriveSyncSettings
 import vn.smartfinance.domain.model.ImportReport
 import vn.smartfinance.domain.repository.CloudSyncRepository
 import vn.smartfinance.domain.repository.DatabaseBackupRepository
 import vn.smartfinance.domain.repository.ExcelRepository
-import vn.smartfinance.domain.repository.FeatureConfigRepository
 import vn.smartfinance.domain.repository.ProfileRepository
+import vn.smartfinance.domain.usecase.GoogleAccountUseCases
 import vn.smartfinance.ui.components.summary
 import vn.smartfinance.ui.components.toMessage
 import javax.inject.Inject
@@ -35,7 +34,7 @@ data class DataUiState(
 )
 
 /**
- * Màn Khác → Dữ Liệu. Các thao tác ở đây chỉ chuyển tiếp 1 lời gọi repository (không có nghiệp vụ),
+ * Màn Cài đặt → Dữ Liệu. Các thao tác ở đây chỉ chuyển tiếp 1 lời gọi repository (không có nghiệp vụ),
  * nên ViewModel gọi thẳng interface domain thay vì tạo UseCase rỗng (xem quyết định D9).
  */
 @HiltViewModel
@@ -44,7 +43,7 @@ class DataViewModel @Inject constructor(
     private val excel: ExcelRepository,
     private val cloud: CloudSyncRepository,
     private val backup: DatabaseBackupRepository,
-    private val features: FeatureConfigRepository,
+    private val google: GoogleAccountUseCases,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DataUiState())
@@ -78,17 +77,14 @@ class DataViewModel @Inject constructor(
 
     fun onDriveAuthorized(email: String?) = run("Đang kết nối Google Drive…") {
         val saved = cloud.setFolderPath(_state.value.folderInput)
-        val result = if (saved is AppResult.Failure) saved else cloud.connect(email)
-        _state.value.profileId?.let { if (result is AppResult.Success) features.setEnabled(it, AppFeature.DRIVE_SYNC, true) }
+        val result = if (saved is AppResult.Failure) saved else google.connect(email)
         result.message { "Đã kết nối Google Drive." }
     }
 
     fun onDriveAuthFailed(message: String) = _state.update { it.copy(message = message) }
 
-    fun disconnect() = run("Đang ngắt kết nối…") {
-        val result = cloud.disconnect()
-        _state.value.profileId?.let { if (result is AppResult.Success) features.setEnabled(it, AppFeature.DRIVE_SYNC, false) }
-        result.message { "Đã chuyển về chế độ chỉ lưu trên máy." }
+    fun disconnect() = run("Đang đăng xuất…") {
+        google.signOut().message { "Đã đăng xuất Google. Dữ liệu vẫn được lưu trên máy." }
     }
 
     fun syncNow() = withProfile("Đang đồng bộ lên Google Drive…") { id ->

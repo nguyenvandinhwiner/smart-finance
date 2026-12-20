@@ -35,6 +35,12 @@ class AccountRepositoryImpl @Inject constructor(private val dao: AccountDao) : A
 
     override suspend fun setArchived(profileId: Long, accountId: Long, archived: Boolean) =
         dbCall { dao.setArchived(profileId, accountId, archived) }.toUnitResult()
+
+    override suspend fun countTransactions(profileId: Long, accountId: Long): AppResult<Int> =
+        dbCall { dao.countTransactions(profileId, accountId) }
+
+    override suspend fun delete(profileId: Long, accountId: Long, moveToId: Long?): AppResult<Unit> =
+        dbCall { dao.deleteAccount(profileId, accountId, moveToId) }.toUnitResult()
 }
 
 class CategoryRepositoryImpl @Inject constructor(private val dao: CategoryDao) : CategoryRepository {
@@ -94,4 +100,10 @@ class TransactionRepositoryImpl @Inject constructor(private val dao: Transaction
 
     override suspend fun delete(profileId: Long, transactionId: Long): AppResult<Unit> =
         dbCall { dao.delete(profileId, transactionId) }.toUnitResult()
+
+    override suspend fun deleteAll(profileId: Long, transactionIds: List<Long>): AppResult<Int> =
+        if (transactionIds.isEmpty()) AppResult.Success(0) else dbCall { dao.deleteAll(profileId, transactionIds) }
+
+    override suspend fun recategorize(profileId: Long, transactionIds: List<Long>, categoryId: Long): AppResult<Int> =
+        if (transactionIds.isEmpty()) AppResult.Success(0) else dbCall { dao.recategorize(profileId, transactionIds, categoryId) }
 }

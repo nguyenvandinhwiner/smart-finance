@@ -30,7 +30,9 @@ class BankParserRegistry @Inject constructor(
 
     private val base = builtIns.sortedBy { it.displayName }
 
-    @Volatile private var catalog = ParserCatalog(base)
+    private val fallback = RuleBasedParser(BuiltInBankRules.GENERIC)
+
+    @Volatile private var catalog = ParserCatalog(base, fallback)
 
     @Volatile private var loaded = false
 
@@ -38,10 +40,16 @@ class BankParserRegistry @Inject constructor(
         OkHttpClient.Builder().callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
     }
 
-    fun watches(packageName: String): Boolean = catalog.watches(packageName)
+    /**
+     * Lọc nhanh, không chặn: app nhắn tin/mạng xã hội bị bỏ ngay mà không đọc nội dung; app khác được thử mẫu chung.
+     * Chưa nạp xong quy tắc thì trả true để không bỏ sót ngân hàng chỉ có trong tệp quy tắc.
+     */
+    fun mayWatch(packageName: String): Boolean = !loaded || catalog.watches(packageName)
 
     fun find(packageName: String, title: String, text: String): BankNotificationParser? =
         catalog.find(packageName, title, text)
+
+    fun isKnownBank(packageName: String, title: String): Boolean = catalog.isKnownBank(packageName, title)
 
     suspend fun ensureLoaded() {
         if (!loaded) reload()
@@ -54,7 +62,7 @@ class BankParserRegistry @Inject constructor(
         val remoteRules = remoteFile().takeIf(File::exists)?.readText()
             ?.let { BankRulesLoader.parse(it).getOrNull() }.orEmpty()
         val withAssets = ParserCatalog.merge(base, assetRules.map(::RuleBasedParser)).parsers
-        catalog = ParserCatalog.merge(withAssets, remoteRules.map(::RuleBasedParser))
+        catalog = ParserCatalog.merge(withAssets, remoteRules.map(::RuleBasedParser), fallback)
         loaded = true
     }
 

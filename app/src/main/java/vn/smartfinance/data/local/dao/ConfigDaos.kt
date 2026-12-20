@@ -43,7 +43,8 @@ interface RecurringDao {
 
 @Dao
 interface FeatureConfigDao {
-    @Query("SELECT * FROM app_feature_config WHERE profileId = :profileId")
+    /** Bỏ qua cờ đã gỡ khỏi [vn.smartfinance.domain.model.AppFeature] (`AI_CHAT` D94, `SPENDING_ADVISOR` D100): Room ném lỗi với giá trị enum lạ. */
+    @Query("SELECT * FROM app_feature_config WHERE profileId = :profileId AND feature NOT IN ('AI_CHAT', 'SPENDING_ADVISOR')")
     fun observeByProfile(profileId: Long): Flow<List<AppFeatureConfigEntity>>
 
     @Upsert

@@ -5,15 +5,22 @@ import vn.smartfinance.core.common.AppError
 import vn.smartfinance.core.common.AppResult
 import java.time.format.DateTimeFormatter
 
-/** Danh sách parser đang hiệu lực; chọn parser theo gói app (hoặc người gửi SMS) rồi theo nội dung. */
-class ParserCatalog(val parsers: List<BankNotificationParser>) {
+/**
+ * Danh sách parser đang hiệu lực; chọn parser theo gói app (hoặc người gửi SMS) rồi theo nội dung.
+ * Không parser riêng nào khớp ⇒ thử [fallback] (mẫu chung, D96) với mọi app trừ app nhắn tin/mạng xã hội.
+ */
+class ParserCatalog(val parsers: List<BankNotificationParser>, val fallback: BankNotificationParser? = null) {
 
     fun find(packageName: String, title: String, text: String): BankNotificationParser? =
         parsers.firstOrNull { it.listensTo(packageName, title) && it.canParse(title, text) }
+            ?: fallback?.takeIf { packageName !in CHAT_PACKAGES && it.canParse(title, text) }
 
     /** Lọc nhanh trước khi đọc nội dung thông báo. */
     fun watches(packageName: String): Boolean =
-        packageName in SMS_PACKAGES || parsers.any { packageName in it.packageNames }
+        if (fallback != null) packageName !in CHAT_PACKAGES else packageName in SMS_PACKAGES || parsers.any { packageName in it.packageNames }
+
+    /** App ngân hàng có quy tắc riêng, hoặc SMS từ ngân hàng đã biết — không đọc được thì đáng báo cho người dùng. */
+    fun isKnownBank(packageName: String, title: String): Boolean = parsers.any { it.listensTo(packageName, title) }
 
     private fun BankNotificationParser.listensTo(packageName: String, title: String): Boolean =
         packageName in packageNames ||
@@ -26,10 +33,21 @@ class ParserCatalog(val parsers: List<BankNotificationParser>) {
             "com.samsung.android.messaging", "com.oneplus.mms", "com.coloros.mms",
         )
 
+        /** Chat, mạng xã hội, email: người dùng có thể dán/chuyển tiếp thông báo ngân hàng ⇒ không dùng mẫu chung. */
+        val CHAT_PACKAGES = setOf(
+            "com.zing.zalo", "com.facebook.orca", "com.facebook.katana", "com.facebook.mlite", "org.telegram.messenger",
+            "com.whatsapp", "com.viber.voip", "com.google.android.gm", "com.microsoft.office.outlook", "com.instagram.android",
+            "com.ss.android.ugc.trill", "com.zhiliaoapp.musically", "jp.naver.line.android", "com.discord", "com.skype.raider",
+        )
+
         /** Quy tắc trong [overrides] thay thế parser cùng `bankId` trong [base] và được xét trước. */
-        fun merge(base: List<BankNotificationParser>, overrides: List<BankNotificationParser>): ParserCatalog {
+        fun merge(
+            base: List<BankNotificationParser>,
+            overrides: List<BankNotificationParser>,
+            fallback: BankNotificationParser? = null,
+        ): ParserCatalog {
             val ids = overrides.map { it.bankId }.toSet()
-            return ParserCatalog(overrides + base.filterNot { it.bankId in ids })
+            return ParserCatalog(overrides + base.filterNot { it.bankId in ids }, fallback)
         }
 
         private fun compact(text: String) = text.filter(Char::isLetterOrDigit).lowercase()

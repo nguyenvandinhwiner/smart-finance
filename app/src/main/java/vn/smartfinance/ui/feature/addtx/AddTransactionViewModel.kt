@@ -15,9 +15,11 @@ import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.domain.finance.NoteSuggester
 import vn.smartfinance.domain.finance.TransactionFilters
 import vn.smartfinance.domain.model.AccountType
+import vn.smartfinance.domain.model.Attachment
 import vn.smartfinance.domain.model.CategoryKind
 import vn.smartfinance.domain.model.Transaction
 import vn.smartfinance.domain.repository.AccountRepository
+import vn.smartfinance.domain.repository.AttachmentRepository
 import vn.smartfinance.domain.repository.CategoryRepository
 import vn.smartfinance.domain.repository.ProfileRepository
 import vn.smartfinance.domain.repository.TransactionRepository
@@ -36,6 +38,7 @@ class AddTransactionViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val categories: CategoryRepository,
     private val saveTransaction: SaveTransactionUseCase,
+    private val attachmentRepo: AttachmentRepository,
 ) : ViewModel() {
 
     private val editId = savedState.get<Long>(ARG_ID)?.takeIf { it > 0 }
@@ -74,6 +77,11 @@ class AddTransactionViewModel @Inject constructor(
         )
         _state.value = if (original != null) prefill(base, original) else newEntry(base)
         refreshSuggestions()
+        if (original != null) {
+            viewModelScope.launch(errors) {
+                attachmentRepo.observe(id, original.id).collect { list -> _state.update { it.copy(attachments = list) } }
+            }
+        }
     }
 
     private fun prefill(base: AddTransactionUiState, tx: Transaction) = base.copy(
@@ -131,6 +139,39 @@ class AddTransactionViewModel @Inject constructor(
         it.copy(noteSuggestions = NoteSuggester.suggest(history, it.categoryId, it.note))
     }
 
+    /** Chép ảnh người dùng chọn vào bộ nhớ app ngay (quyền đọc của trình chọn ảnh chỉ tạm thời). */
+    fun addImages(uris: List<String>) {
+        val room = MAX_IMAGES - _state.value.imageCount
+        if (uris.isEmpty()) return
+        if (room <= 0) return _state.update { it.copy(error = "Tối đa $MAX_IMAGES ảnh cho một giao dịch") }
+        _state.update { it.copy(importingImages = true) }
+        viewModelScope.launch(errors) {
+            var failed = 0
+            uris.take(room).forEach { uri ->
+                when (val r = attachmentRepo.importImage(uri)) {
+                    is AppResult.Success -> _state.update { it.copy(pendingImages = it.pendingImages + r.data) }
+                    is AppResult.Failure -> failed++
+                }
+            }
+            _state.update {
+                it.copy(importingImages = false, error = if (failed > 0) "Không đọc được $failed ảnh" else it.error)
+            }
+        }
+    }
+
+    fun removePendingImage(fileName: String) {
+        _state.update { it.copy(pendingImages = it.pendingImages - fileName) }
+        viewModelScope.launch(errors) { attachmentRepo.discard(listOf(fileName)) }
+    }
+
+    fun removeAttachment(attachment: Attachment) {
+        val id = profileId ?: return
+        viewModelScope.launch(errors) {
+            val r = attachmentRepo.delete(id, attachment)
+            if (r is AppResult.Failure) _state.update { it.copy(error = r.error.toMessage()) }
+        }
+    }
+
     fun save() {
         val s = _state.value
         val id = profileId ?: return
@@ -145,7 +186,18 @@ class AddTransactionViewModel @Inject constructor(
         _state.update { it.copy(saving = true) }
         viewModelScope.launch(errors) {
             when (val result = saveTransaction(draft)) {
-                is AppResult.Success -> _state.update { it.copy(saving = false, done = true) }
+                is AppResult.Success -> {
+                    val attached = attachmentRepo.attach(id, result.data, _state.value.pendingImages)
+                    if (attached is AppResult.Success) {
+                        _state.update { it.copy(saving = false, done = true, pendingImages = emptyList()) }
+                    } else {
+                        // Giao dịch đã lưu: chuyển sang chế độ sửa để bấm Lưu lại chỉ gắn ảnh, không tạo trùng.
+                        val saved = (transactions.get(id, result.data) as? AppResult.Success)?.data
+                        _state.update {
+                            it.copy(saving = false, original = it.original ?: saved, error = "Đã lưu giao dịch nhưng chưa gắn được ảnh, hãy bấm Lưu lại")
+                        }
+                    }
+                }
                 is AppResult.Failure -> _state.update { it.copy(saving = false, error = result.error.toMessage()) }
             }
         }
@@ -169,5 +221,6 @@ class AddTransactionViewModel @Inject constructor(
         private const val HISTORY_WINDOW = 365L * 24 * 60 * 60 * 1000
         private const val MAX_INPUT = 80
         private const val MAX_NOTE = 500
+        const val MAX_IMAGES = 10
     }
 }

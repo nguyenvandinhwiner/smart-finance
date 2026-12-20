@@ -7,12 +7,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 import vn.smartfinance.domain.finance.BudgetPace
+import vn.smartfinance.domain.finance.BudgetUsage
+import vn.smartfinance.domain.finance.BudgetUsageLevel
 import vn.smartfinance.ui.theme.ExpenseColor
 import vn.smartfinance.ui.theme.WarningColor
 
@@ -23,36 +23,24 @@ fun paceColor(pace: BudgetPace): Color = when (pace) {
     BudgetPace.OVER -> ExpenseColor
 }
 
-/**
- * Thanh tiến độ chi + mũi tên tam giác bên dưới chỉ phần tháng đã trôi qua.
- * Thanh vượt qua mũi tên ⇒ đang chi nhanh hơn thời gian (màu Vàng); vượt 100% ⇒ Đỏ.
- */
 @Composable
-fun BudgetProgressBar(ratio: Float, timeFraction: Float?, pace: BudgetPace, modifier: Modifier = Modifier) {
-    val fill = paceColor(pace)
+fun usageColor(ratio: Float): Color = when (BudgetUsage.level(ratio.toDouble())) {
+    BudgetUsageLevel.NORMAL -> MaterialTheme.colorScheme.primary
+    BudgetUsageLevel.NEAR_LIMIT -> WarningColor
+    BudgetUsageLevel.OVER -> ExpenseColor
+}
+
+/** Thanh tiến độ chi: phần tô màu = tỷ lệ đã chi trên hạn mức; màu theo tỷ lệ (Xanh < 80% ≤ Vàng ≤ 100% < Đỏ). */
+@Composable
+fun BudgetProgressBar(ratio: Float, modifier: Modifier = Modifier) {
+    val fill = usageColor(ratio)
     val track = MaterialTheme.colorScheme.surfaceVariant
-    val marker = MaterialTheme.colorScheme.onSurface
-    Canvas(modifier.fillMaxWidth().height(BAR_HEIGHT + ARROW_HEIGHT + 2.dp)) {
-        val barHeight = BAR_HEIGHT.toPx()
-        val radius = CornerRadius(barHeight / 2)
-        drawRoundRect(track, size = Size(size.width, barHeight), cornerRadius = radius)
+    Canvas(modifier.fillMaxWidth().height(BAR_HEIGHT)) {
+        val radius = CornerRadius(size.height / 2)
+        drawRoundRect(track, size = size, cornerRadius = radius)
         val filled = size.width * ratio.coerceIn(0f, 1f)
-        if (filled > 0f) drawRoundRect(fill, size = Size(filled.coerceAtLeast(barHeight), barHeight), cornerRadius = radius)
-        timeFraction?.let { fraction ->
-            val x = size.width * fraction.coerceIn(0f, 1f)
-            val top = barHeight + 2.dp.toPx()
-            val half = ARROW_HEIGHT.toPx() * 0.6f
-            val arrow = Path().apply {
-                moveTo(x, top)
-                lineTo(x - half, top + ARROW_HEIGHT.toPx())
-                lineTo(x + half, top + ARROW_HEIGHT.toPx())
-                close()
-            }
-            drawPath(arrow, marker)
-            drawLine(marker.copy(alpha = 0.5f), Offset(x, 0f), Offset(x, barHeight), strokeWidth = 1.dp.toPx())
-        }
+        if (filled > 0f) drawRoundRect(fill, size = Size(filled.coerceAtLeast(size.height), size.height), cornerRadius = radius)
     }
 }
 
 private val BAR_HEIGHT = 10.dp
-private val ARROW_HEIGHT = 7.dp

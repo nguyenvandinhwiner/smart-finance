@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import vn.smartfinance.core.common.AppError
 import vn.smartfinance.core.common.AppResult
+import vn.smartfinance.core.session.ActiveSession
 import vn.smartfinance.data.io.DocumentStreams
 import vn.smartfinance.data.io.ioCall
 import vn.smartfinance.data.local.AppDatabase
@@ -23,13 +24,17 @@ class DatabaseBackupRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: AppDatabase,
     private val streams: DocumentStreams,
+    private val session: ActiveSession,
 ) : DatabaseBackupRepository {
+
+    /** CSDL của tài khoản đang đăng nhập (D99). */
+    private fun databaseFile(): File = context.getDatabasePath(session.storage.database ?: throw IOException("Chưa đăng nhập"))
 
     override suspend fun backup(targetUri: String, password: CharArray): AppResult<Unit> {
         validatePassword(password)?.let { return it }
         return ioCall {
             db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
-            val bytes = context.getDatabasePath(AppDatabase.NAME).readBytes()
+            val bytes = databaseFile().readBytes()
             streams.openOutput(targetUri).use {
                 BackupArchive.write(it, bytes, password, AppDatabase.VERSION, System.currentTimeMillis())
             }
@@ -58,7 +63,7 @@ class DatabaseBackupRepositoryImpl @Inject constructor(
     }
 
     private fun replaceDatabase(source: File) {
-        val target = context.getDatabasePath(AppDatabase.NAME)
+        val target = databaseFile()
         // Chép sẵn cạnh tệp đích trước khi đóng DB để bước thay thế chỉ còn đổi tên (gần như nguyên tử).
         val staged = source.copyTo(File(target.path + ".restoring"), overwrite = true)
         db.close()

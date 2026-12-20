@@ -5,6 +5,7 @@ import vn.smartfinance.domain.model.AccountType
 import vn.smartfinance.domain.model.Category
 import vn.smartfinance.domain.model.Transaction
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 enum class ReportGranularity { MONTH, QUARTER, YEAR }
@@ -70,7 +71,8 @@ object TrendCalculator {
     /**
      * Tài Sản Ròng cuối mỗi kỳ, tính lùi từ giá trị hiện tại: NW(t) = NW(nay) − Σ ảnh hưởng của giao dịch sau t.
      * Giao dịch nợ ở ví thật không đổi tài sản ròng (tiền ra ví = khoản phải thu tăng), nên được bỏ qua;
-     * giao dịch trong sổ nợ (DEBT_BOOK) và mọi giao dịch khác thì có.
+     * giao dịch trong sổ nợ (DEBT_BOOK) và mọi giao dịch khác thì có. [current] chưa gồm đầu tư; phần đầu tư mỗi kỳ
+     * cộng thêm theo [InvestmentHistory] nên kỳ cuối = Tổng Tài Sản Ròng (gồm đầu tư, trừ nợ).
      */
     fun netWorthHistory(
         current: Long,
@@ -80,8 +82,12 @@ object TrendCalculator {
         granularity: ReportGranularity,
         today: LocalDate,
         zone: ZoneId,
+        holdings: List<Holding> = emptyList(),
+        monthEnd: Map<YearMonth, Long> = emptyMap(),
     ): List<NetWorthPoint> {
-        if (transactions.isEmpty()) return listOf(NetWorthPoint(label(today, granularity), today, current))
+        val sales = InvestmentHistory.sales(transactions, categories, zone)
+        val investedAt = { end: LocalDate -> InvestmentHistory.valueAt(end, today, holdings, sales, zone, monthEnd) }
+        if (transactions.isEmpty()) return listOf(NetWorthPoint(label(today, granularity), today, current + investedAt(today)))
         val kinds = categories.associate { it.id to it.kind }
         val types = accounts.associate { it.id to it.type }
         val effect = { tx: Transaction ->
@@ -93,7 +99,7 @@ object TrendCalculator {
         var index = 0
         return ends.reversed().map { end ->
             while (index < sorted.size && sorted[index].first > end) value -= sorted[index++].second
-            NetWorthPoint(label(end, granularity), end, value)
+            NetWorthPoint(label(end, granularity), end, value + investedAt(end))
         }.reversed()
     }
 

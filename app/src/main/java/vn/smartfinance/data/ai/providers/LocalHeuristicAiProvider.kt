@@ -10,9 +10,9 @@ import vn.smartfinance.domain.ai.AiEndpoint
 import vn.smartfinance.domain.ai.AiProvider
 import vn.smartfinance.domain.ai.AiProviderId
 import vn.smartfinance.domain.ai.CategorizeInput
-import vn.smartfinance.domain.ai.chat.ChatFacts
-import vn.smartfinance.domain.ai.chat.ChatQuery
-import vn.smartfinance.domain.ai.chat.ChatQuestionParser
+import vn.smartfinance.data.ai.heuristic.HeuristicAdvisor
+import vn.smartfinance.domain.ai.advice.AdviceInput
+import vn.smartfinance.domain.ai.advice.AdvicePlan
 import vn.smartfinance.domain.finance.GenericNoteDetector
 import javax.inject.Inject
 
@@ -39,11 +39,8 @@ class LocalHeuristicAiProvider @Inject constructor() : AiProvider {
     override suspend fun parseEntries(text: String, context: AiContext, endpoint: AiEndpoint?): AppResult<List<AiDraftEntry>> =
         AppResult.Success(HeuristicEntryParser.parse(text, context))
 
-    override suspend fun planQuestion(question: String, context: AiContext, endpoint: AiEndpoint?): AppResult<ChatQuery> =
-        AppResult.Success(ChatQuestionParser.parse(question, context.categories.map { it.name }, context.knownPeople))
-
-    override suspend fun explain(question: String, facts: ChatFacts, endpoint: AiEndpoint?): AppResult<String> =
-        AppResult.Success(facts.answer)
+    override suspend fun advise(input: AdviceInput, endpoint: AiEndpoint?): AppResult<AdvicePlan> =
+        AppResult.Success(HeuristicAdvisor.advise(input))
 
     override suspend fun ping(endpoint: AiEndpoint): AppResult<Unit> = AppResult.Success(Unit)
 }

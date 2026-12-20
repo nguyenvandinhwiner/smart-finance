@@ -87,6 +87,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -105,6 +106,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     // Google Drive: uỷ quyền OAuth (AuthorizationClient) + gọi Drive REST v3 trực tiếp qua OkHttp
+    // Mở khoá app bằng vân tay (BiometricPrompt, bản stable) — D48
+    implementation(libs.androidx.biometric)
+
     implementation(libs.play.services.auth)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.okhttp)

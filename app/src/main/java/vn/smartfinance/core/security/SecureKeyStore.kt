@@ -4,7 +4,6 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import vn.smartfinance.core.common.AppError
@@ -14,8 +13,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Kho bí mật (API key, token): khoá AES-256-GCM sinh trong Android Keystore (không xuất ra được),
@@ -24,10 +21,10 @@ import javax.inject.Singleton
  * không phụ thuộc thư viện `security-crypto` đã ngừng phát triển (D29).
  * Giải mã thất bại (khoá Keystore bị xoá, dữ liệu hỏng) ⇒ coi như chưa lưu.
  */
-@Singleton
-class SecureKeyStore @Inject constructor(@ApplicationContext context: Context) {
+class SecureKeyStore(context: Context, prefsName: String) {
 
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    /** [prefsName] riêng cho từng tài khoản đăng nhập (D99); Hilt cấp bản của phiên hiện tại. */
+    private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     suspend fun put(name: String, secret: String): AppResult<Unit> = withContext(Dispatchers.IO) {
         runCatching {
@@ -63,7 +60,6 @@ class SecureKeyStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private companion object {
-        const val PREFS_NAME = "secure_store"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "smartfinance_secrets_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

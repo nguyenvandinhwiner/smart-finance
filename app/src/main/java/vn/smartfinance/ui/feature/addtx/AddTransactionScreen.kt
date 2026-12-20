@@ -15,8 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -29,16 +27,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import vn.smartfinance.core.common.Money
 import vn.smartfinance.domain.usecase.EntryType
 import vn.smartfinance.ui.components.BackTopBar
 import vn.smartfinance.ui.components.ConfirmDialog
 import vn.smartfinance.ui.components.MessageDialog
+import vn.smartfinance.ui.components.MoneyField
 
 @Composable
 fun AddTransactionScreen(onDone: () -> Unit, viewModel: AddTransactionViewModel = hiltViewModel()) {
@@ -81,6 +77,7 @@ fun AddTransactionScreen(onDone: () -> Unit, viewModel: AddTransactionViewModel 
                     label = "Sự kiện (tuỳ chọn)",
                     suggestions = state.events.filter { it.contains(state.event.trim(), ignoreCase = true) && it != state.event }.take(8),
                 )
+                AttachmentSection(state, viewModel)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Không đưa vào báo cáo", Modifier.weight(1f))
                     Switch(checked = state.excludeFromReport, onCheckedChange = viewModel::setExclude)
@@ -115,21 +112,5 @@ private fun TypeSelector(state: AddTransactionUiState, onSelect: (EntryType) -> 
 
 @Composable
 private fun AmountField(state: AddTransactionUiState, onChange: (String) -> Unit) {
-    val parsed = state.parsedAmount
-    OutlinedTextField(
-        value = state.amountText,
-        onValueChange = onChange,
-        label = { Text("Số tiền") },
-        placeholder = { Text("vd 50k, 1,5tr, 120000") },
-        singleLine = true,
-        textStyle = TextStyle(fontSize = 28.sp),
-        supportingText = {
-            when {
-                state.amountText.isBlank() -> Text("Gõ nhanh: k = nghìn, tr = triệu, tỷ")
-                parsed == null -> Text("Không đọc được số tiền", color = MaterialTheme.colorScheme.error)
-                else -> Text("= ${Money.format(parsed)}")
-            }
-        },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    )
+    MoneyField(state.amountText, onChange, "Số tiền", Modifier.fillMaxWidth().padding(horizontal = 16.dp), large = true)
 }

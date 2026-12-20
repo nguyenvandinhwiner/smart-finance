@@ -114,4 +114,10 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id = :transactionId AND profileId = :profileId")
     suspend fun delete(profileId: Long, transactionId: Long): Int
+
+    @Query("DELETE FROM transactions WHERE profileId = :profileId AND id IN (:ids)")
+    suspend fun deleteAll(profileId: Long, ids: List<Long>): Int
+
+    @Query("UPDATE transactions SET categoryId = :categoryId WHERE profileId = :profileId AND id IN (:ids)")
+    suspend fun recategorize(profileId: Long, ids: List<Long>, categoryId: Long): Int
 }

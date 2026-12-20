@@ -7,6 +7,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Assert.assertNull
+import vn.smartfinance.domain.ai.advice.AdviceInput
+import vn.smartfinance.domain.ai.advice.AdvicePlan
+import vn.smartfinance.domain.ai.advice.CategoryIdea
+import vn.smartfinance.domain.ai.advice.CategoryStat
+import vn.smartfinance.domain.ai.advice.NoteSample
 import vn.smartfinance.core.common.AppError
 import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.domain.model.CategoryKind
@@ -97,6 +103,34 @@ class AiOrchestratorTest {
         assertEquals("FUTABUSLINES", gemini.lastCounterparty)
     }
 
+    @Test fun `advice input is masked before reaching the cloud and names come back`() = runTest {
+        settings.withKey(AiProviderId.GEMINI)
+        gemini.adviceResult = AppResult.Success(
+            AdvicePlan("ok", listOf(CategoryIdea("[PERSON_1]", "Quà [PERSON_1]", "", emptyList(), "tặng [PERSON_1]")), emptyList()),
+        )
+        val input = AdviceInput(3, 0, 1_000_000, listOf(stat("Biếu Tặng", listOf(NoteSample("mua quà cho Toàn", 4), NoteSample("chuyen khoan 0901234567", 2)))))
+        val result = orchestrator.advise(P, input, listOf("Toàn"))
+        assertEquals(AiProviderId.GEMINI, result.provider)
+        val sent = gemini.lastAdvice?.categories?.flatMap { it.notes }?.joinToString { it.text }.orEmpty()
+        assertFalse(sent, sent.contains("Toàn") || sent.contains("0901234567"))
+        assertEquals("Quà Toàn", result.value.categories.single().name)
+        assertEquals("tặng Toàn", result.value.categories.single().reason)
+    }
+
+    @Test fun `advice cloud failure falls back to offline rules and reports why`() = runTest {
+        settings.withKey(AiProviderId.GEMINI)
+        gemini.adviceResult = AppResult.Failure(AppError.Network(403))
+        val result = orchestrator.advise(P, AdviceInput(3, 0, 0, emptyList()), emptyList())
+        assertEquals(AiProviderId.LOCAL_HEURISTIC, result.provider)
+        assertEquals("offline", result.value.summary)
+        assertEquals(AppError.Network(403), result.cloudError)
+        val plain = AiOrchestrator(setOf(local), FakeSettings()) { now }.advise(P, AdviceInput(3, 0, 0, emptyList()), emptyList())
+        assertNull(plain.cloudError)
+    }
+
+    private fun stat(name: String, notes: List<NoteSample>) =
+        CategoryStat(name, null, CategoryKind.EXPENSE, 500_000, 500_000, 6, null, notes)
+
     private fun sample(person: String) = AiDraftEntry(500_000, CategoryKind.LEND, "Cho Vay", "mua trà", person, null)
 
     private class FakeProvider(override val id: AiProviderId, network: Boolean = true) : AiProvider {
@@ -123,6 +157,15 @@ class AiOrchestratorTest {
             lastText = text
             lastContext = context
             return result
+        }
+
+        var adviceResult: AppResult<AdvicePlan> = AppResult.Success(AdvicePlan("cloud", emptyList(), emptyList()))
+        var lastAdvice: AdviceInput? = null
+
+        override suspend fun advise(input: AdviceInput, endpoint: AiEndpoint?): AppResult<AdvicePlan> {
+            calls++
+            lastAdvice = input
+            return if (requiresNetwork) adviceResult else AppResult.Success(AdvicePlan("offline", emptyList(), emptyList()))
         }
 
         override suspend fun ping(endpoint: AiEndpoint): AppResult<Unit> = AppResult.Success(Unit)

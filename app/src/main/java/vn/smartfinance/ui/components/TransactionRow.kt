@@ -29,6 +29,9 @@ fun TransactionRow(
     transaction: Transaction,
     category: Category?,
     wallet: Account?,
+    hasImages: Boolean = false,
+    /** Danh sách không gom theo ngày (vd sắp theo số tiền) ⇒ hiện cả ngày lẫn giờ. */
+    showDate: Boolean = false,
     onClick: () -> Unit,
 ) {
     val categoryName = category?.name ?: "Không rõ danh mục"
@@ -46,14 +49,17 @@ fun TransactionRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(categoryName.takeIf { !transaction.note.isNullOrBlank() }, wallet?.name, formatTime(transaction.timestamp))
-                    .joinToString(" · "),
+                listOfNotNull(
+                    categoryName.takeIf { !transaction.note.isNullOrBlank() },
+                    wallet?.name,
+                    if (showDate) formatDateTime(transaction.timestamp) else formatTime(transaction.timestamp),
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            TagRow(transaction)
+            TagRow(transaction, hasImages)
         }
         Spacer(Modifier.width(8.dp))
         AmountText(transaction.amount)
@@ -61,8 +67,9 @@ fun TransactionRow(
 }
 
 @Composable
-private fun TagRow(transaction: Transaction) {
+private fun TagRow(transaction: Transaction, hasImages: Boolean) {
     val tags = buildList {
+        if (hasImages) add("📎 Ảnh" to Color(0xFF16A085))
         transaction.personName?.takeIf(String::isNotBlank)?.let { add("👤 $it" to Color(0xFF4A90E2)) }
         transaction.event?.takeIf(String::isNotBlank)?.let { add("📌 $it" to Color(0xFF9B59B6)) }
         if (transaction.status == TransactionStatus.PENDING_NOTE) add("Chờ ghi chú" to Color(0xFFF5A623))

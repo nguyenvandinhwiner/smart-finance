@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import vn.smartfinance.domain.finance.MoneyFlow
 import vn.smartfinance.domain.finance.TransactionFilter
 import vn.smartfinance.domain.model.Account
 import vn.smartfinance.domain.model.Category
@@ -28,7 +30,7 @@ import vn.smartfinance.ui.components.SinglePickerDialog
 
 private enum class Picker { WALLET, CATEGORY, EVENT }
 
-/** Bộ lọc đa điều kiện: Ví, Danh mục Cha/Con, Sự kiện, Chờ ghi chú. Khoảng thời gian chọn ở hàng chip. */
+/** Bộ lọc đa điều kiện: Thu/Chi, Ví, Danh mục Cha/Con, Sự kiện, Chờ ghi chú. Khoảng thời gian chọn ở hàng chip. */
 @Composable
 fun HomeFilterDialog(state: HomeUiState, onApply: (TransactionFilter) -> Unit, onDismiss: () -> Unit) {
     var draft by remember { mutableStateOf(state.filter) }
@@ -40,6 +42,7 @@ fun HomeFilterDialog(state: HomeUiState, onApply: (TransactionFilter) -> Unit, o
         title = { Text("Bộ lọc") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowField(draft.flow) { draft = draft.copy(flow = it) }
                 FilterField("Ví", state.accounts[draft.walletId]?.name) { picker = Picker.WALLET }
                 FilterField("Danh mục (cha gồm cả con)", state.categoriesById[draft.categoryId]?.let { categoryLabel(it, state) }) {
                     picker = Picker.CATEGORY
@@ -53,7 +56,7 @@ fun HomeFilterDialog(state: HomeUiState, onApply: (TransactionFilter) -> Unit, o
         },
         confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("Áp dụng") } },
         dismissButton = {
-            TextButton(onClick = { draft = TransactionFilter(period = draft.period, query = draft.query) }) { Text("Đặt lại") }
+            TextButton(onClick = { draft = TransactionFilter(period = draft.period, query = draft.query, sort = draft.sort) }) { Text("Đặt lại") }
         },
     )
 
@@ -88,6 +91,24 @@ fun HomeFilterDialog(state: HomeUiState, onApply: (TransactionFilter) -> Unit, o
 private fun categoryLabel(category: Category, state: HomeUiState): String {
     val parent = category.parentId?.let { state.categoriesById[it] }
     return if (parent == null) "${category.name} (cả nhóm)" else "${parent.name} › ${category.name}"
+}
+
+@Composable
+private fun FlowField(selected: MoneyFlow, onSelect: (MoneyFlow) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text("Loại giao dịch", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MoneyFlow.entries.forEach { flow ->
+                FilterChip(selected = selected == flow, onClick = { onSelect(flow) }, label = { Text(flow.label()) })
+            }
+        }
+    }
+}
+
+fun MoneyFlow.label(): String = when (this) {
+    MoneyFlow.ALL -> "Tất cả"
+    MoneyFlow.EXPENSE -> "Khoản chi"
+    MoneyFlow.INCOME -> "Khoản thu"
 }
 
 @Composable

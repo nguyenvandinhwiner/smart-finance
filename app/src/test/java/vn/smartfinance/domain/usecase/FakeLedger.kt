@@ -36,6 +36,10 @@ class FakeLedger(initialCategories: List<Category>) : TransactionRepository, Cat
     }
 
     override suspend fun add(transaction: Transaction): AppResult<Long> {
+        val hash = transaction.dedupHash
+        if (hash != null && transactions.any { it.profileId == transaction.profileId && it.dedupHash == hash }) {
+            return AppResult.Failure(AppError.Duplicate) // như index unique (profileId, dedupHash) của Room
+        }
         val id = nextId++
         transactions += transaction.copy(id = id)
         return AppResult.Success(id)
@@ -56,6 +60,20 @@ class FakeLedger(initialCategories: List<Category>) : TransactionRepository, Cat
 
     override suspend fun delete(profileId: Long, transactionId: Long): AppResult<Unit> =
         if (transactions.removeAll { it.id == transactionId }) AppResult.Success(Unit) else AppResult.Failure(AppError.NotFound)
+
+    override suspend fun deleteAll(profileId: Long, transactionIds: List<Long>): AppResult<Int> {
+        val before = transactions.size
+        transactions.removeAll { it.profileId == profileId && it.id in transactionIds }
+        return AppResult.Success(before - transactions.size)
+    }
+
+    override suspend fun recategorize(profileId: Long, transactionIds: List<Long>, categoryId: Long): AppResult<Int> {
+        var changed = 0
+        transactions.replaceAll { tx ->
+            if (tx.profileId == profileId && tx.id in transactionIds) tx.copy(categoryId = categoryId).also { changed++ } else tx
+        }
+        return AppResult.Success(changed)
+    }
 
     override suspend fun dedupKeysBetween(profileId: Long, from: Long, to: Long): AppResult<List<DedupKey>> =
         AppResult.Success(

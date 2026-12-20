@@ -1,5 +1,6 @@
 package vn.smartfinance.ui.feature.debt
 
+import vn.smartfinance.domain.usecase.ObserveVisibleProfileUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,12 +20,16 @@ import vn.smartfinance.domain.finance.DebtBookBuilder
 import vn.smartfinance.domain.finance.DebtLoan
 import vn.smartfinance.domain.finance.DebtSummary
 import vn.smartfinance.domain.finance.PersonDebt
+import vn.smartfinance.domain.finance.TransactionFilters
 import vn.smartfinance.domain.model.Account
 import vn.smartfinance.domain.model.AccountType
+import vn.smartfinance.domain.model.Transaction
 import vn.smartfinance.domain.repository.AccountRepository
 import vn.smartfinance.domain.repository.CategoryRepository
 import vn.smartfinance.domain.repository.ProfileRepository
 import vn.smartfinance.domain.repository.TransactionRepository
+import vn.smartfinance.domain.usecase.AdjustBalanceUseCase
+import vn.smartfinance.domain.usecase.DeletePersonDebtUseCase
 import vn.smartfinance.domain.usecase.RecordDebtRepaymentUseCase
 import vn.smartfinance.ui.components.toMessage
 import javax.inject.Inject
@@ -38,20 +43,34 @@ data class DebtBookUiState(
     val categoryNames: Map<Long, String> = emptyMap(),
     val showSettled: Boolean = false,
     val message: String? = null,
+    /** Đối tượng vừa xoá — còn giữ để bấm "Hoàn tác". */
+    val deleted: DeletedPerson? = null,
 ) {
     val visiblePeople: List<PersonDebt> get() = if (showSettled) people else people.filter { it.outstanding != 0L }
+
+    /** Lọc theo tên, không phân biệt hoa thường và dấu ("phong" khớp "Phòng Kỹ thuật"). */
+    fun matching(query: String): List<PersonDebt> {
+        val key = TransactionFilters.normalize(query)
+        return if (key.isEmpty()) visiblePeople else visiblePeople.filter { TransactionFilters.normalize(it.displayName).contains(key) }
+    }
 }
+
+/** Các giao dịch vừa xoá cùng một đối tượng, để hoàn tác. */
+data class DeletedPerson(val name: String, val transactions: List<Transaction>)
 
 /** Khoản đang mở hộp "Ghi nhận trả nợ". */
 data class RepaymentTarget(val person: PersonDebt, val loan: DebtLoan)
 
 @HiltViewModel
 class DebtBookViewModel @Inject constructor(
+    private val visibleProfile: ObserveVisibleProfileUseCase,
     private val profiles: ProfileRepository,
     private val transactions: TransactionRepository,
     private val categories: CategoryRepository,
     private val accounts: AccountRepository,
     private val recordRepayment: RecordDebtRepaymentUseCase,
+    private val adjustBalance: AdjustBalanceUseCase,
+    private val deletePerson: DeletePersonDebtUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DebtBookUiState())
@@ -64,7 +83,7 @@ class DebtBookViewModel @Inject constructor(
 
     init {
         viewModelScope.launch(errors) {
-            profiles.observeActiveProfileId().filterNotNull().distinctUntilChanged().collectLatest { id ->
+            visibleProfile().collectLatest { id ->
                 profileId = id
                 combine(
                     transactions.observeDebtTransactions(id),
@@ -111,4 +130,38 @@ class DebtBookViewModel @Inject constructor(
             _state.update { it.copy(message = message) }
         }
     }
+
+    /** Đặt số nợ còn lại của [person] thành [target] (dương = họ nợ mình, âm = mình nợ họ). */
+    fun adjust(person: PersonDebt, target: Long, onDone: () -> Unit) {
+        val id = profileId ?: return
+        viewModelScope.launch(errors) {
+            val message = when (val result = adjustBalance.person(id, person, target, System.currentTimeMillis())) {
+                is AppResult.Success -> { onDone(); "Đã hiệu chỉnh số nợ với ${person.displayName}" }
+                is AppResult.Failure -> result.error.toMessage()
+            }
+            _state.update { it.copy(message = message) }
+        }
+    }
+
+    /** Xoá [person] khỏi Sổ Nợ (mọi giao dịch nợ ghi tên họ); giữ lại để hoàn tác. */
+    fun delete(person: PersonDebt) {
+        val id = profileId ?: return
+        viewModelScope.launch(errors) {
+            when (val result = deletePerson(id, person)) {
+                is AppResult.Success -> _state.update { it.copy(deleted = DeletedPerson(person.displayName, result.data)) }
+                is AppResult.Failure -> _state.update { it.copy(message = result.error.toMessage()) }
+            }
+        }
+    }
+
+    fun undoDelete() {
+        val removed = _state.value.deleted ?: return
+        _state.update { it.copy(deleted = null) }
+        viewModelScope.launch(errors) {
+            val result = deletePerson.restore(removed.transactions)
+            if (result is AppResult.Failure) _state.update { it.copy(message = result.error.toMessage()) }
+        }
+    }
+
+    fun forgetDeleted() = _state.update { it.copy(deleted = null) }
 }

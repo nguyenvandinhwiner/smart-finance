@@ -16,6 +16,7 @@ import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.core.common.flatMap
 import vn.smartfinance.core.common.map
 import vn.smartfinance.data.ai.AiHttp
+import vn.smartfinance.data.ai.OverloadRetry
 import vn.smartfinance.domain.ai.AiCategorization
 import vn.smartfinance.domain.ai.AiContext
 import vn.smartfinance.domain.ai.AiDraftEntry
@@ -24,8 +25,8 @@ import vn.smartfinance.domain.ai.AiProvider
 import vn.smartfinance.domain.ai.AiProviderId
 import vn.smartfinance.domain.ai.AiTask
 import vn.smartfinance.domain.ai.CategorizeInput
-import vn.smartfinance.domain.ai.chat.ChatFacts
-import vn.smartfinance.domain.ai.chat.ChatQuery
+import vn.smartfinance.domain.ai.advice.AdviceInput
+import vn.smartfinance.domain.ai.advice.AdvicePlan
 import javax.inject.Inject
 
 /**
@@ -44,18 +45,16 @@ class ClaudeAiProvider @Inject constructor(private val http: AiHttp) : AiProvide
         message(endpoint, AiTask.PARSE_ENTRIES, CloudPrompts.PARSE_SYSTEM, CloudPrompts.parseUser(text, context), CloudPrompts.PARSE_SCHEMA)
             .flatMap { CloudPrompts.readEntries(it, context) }
 
-    override suspend fun planQuestion(question: String, context: AiContext, endpoint: AiEndpoint?): AppResult<ChatQuery> =
-        message(endpoint, AiTask.CLASSIFY, ChatPrompts.PLAN_SYSTEM, ChatPrompts.planUser(question, context), ChatPrompts.PLAN_SCHEMA)
-            .flatMap { ChatPrompts.readPlan(it, context) }
+    /** Gợi ý danh mục & ngân sách (D100) bằng model phân tích, đầu ra JSON theo schema. */
+    override suspend fun advise(input: AdviceInput, endpoint: AiEndpoint?): AppResult<AdvicePlan> =
+        message(endpoint, AiTask.ANALYZE, AdvicePrompts.SYSTEM, AdvicePrompts.user(input), AdvicePrompts.SCHEMA)
+            .flatMap(AdvicePrompts::read)
 
-    /** Diễn giải bằng model phân tích (mặc định gemini-3.8-flash), trả văn bản thường. */
-    override suspend fun explain(question: String, facts: ChatFacts, endpoint: AiEndpoint?): AppResult<String> =
-        message(endpoint, AiTask.ANALYZE, ChatPrompts.EXPLAIN_SYSTEM, ChatPrompts.explainUser(question, facts), schema = null)
-            .map(ChatPrompts::cleanAnswer)
-
-    /** Models API: kiểm tra key + model, không tốn token. */
+    /** Models API: kiểm tra key + CẢ HAI model (nhanh + phân tích), không tốn token. */
     override suspend fun ping(endpoint: AiEndpoint): AppResult<Unit> =
-        http.get("${base(endpoint)}/v1/models/${endpoint.settings.fastModel}", headers(endpoint)).map { }
+        endpoint.settings.models().fold(AppResult.Success(Unit) as AppResult<Unit>) { acc, model ->
+            acc.flatMap { http.get("${base(endpoint)}/v1/models/$model", headers(endpoint)).map { } }
+        }
 
     private suspend fun message(
         endpoint: AiEndpoint?,
@@ -65,13 +64,16 @@ class ClaudeAiProvider @Inject constructor(private val http: AiHttp) : AiProvide
         schema: JsonSchema?,
     ): AppResult<String> {
         val target = endpoint ?: return AppResult.Failure(AppError.AuthRequired)
-        val body = body(target.settings.modelFor(task), system, user, schema).toString()
-        return http.post("${base(target)}/v1/messages", headers(target), body).flatMap(::extractText)
+        val slow = task == AiTask.ANALYZE
+        return OverloadRetry.run(target.settings.modelsFor(task)) { model ->
+            val body = body(model, system, user, schema, if (slow) MAX_ANALYZE_TOKENS else MAX_TOKENS).toString()
+            http.post("${base(target)}/v1/messages", headers(target), body, slow)
+        }.flatMap(::extractText)
     }
 
-    private fun body(model: String, system: String, user: String, schema: JsonSchema?): JsonObject = buildJsonObject {
+    private fun body(model: String, system: String, user: String, schema: JsonSchema?, maxTokens: Int): JsonObject = buildJsonObject {
         put("model", model)
-        put("max_tokens", MAX_TOKENS)
+        put("max_tokens", maxTokens)
         put("system", system)
         putJsonArray("messages") {
             addJsonObject {
@@ -97,12 +99,18 @@ class ClaudeAiProvider @Inject constructor(private val http: AiHttp) : AiProvide
         private const val DEFAULT_BASE = "https://api.anthropic.com"
         private const val API_VERSION = "2026-10-21"
         private const val MAX_TOKENS = 4096
+        private const val MAX_ANALYZE_TOKENS = 8192
 
         /** Ghép các khối `text`; từ chối (`refusal`) hoặc bị cắt (`max_tokens`) ⇒ lỗi để fallback. */
-        fun extractText(response: String): AppResult<String> = runCatching {
+        fun extractText(response: String): AppResult<String> {
+            val stop = runCatching { Json.parseToJsonElement(response).jsonObject["stop_reason"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+            if (stop == "max_tokens") return AppResult.Failure(AppError.Validation(CUT_OFF))
+            return text(response, refused = stop == "refusal")
+        }
+
+        private fun text(response: String, refused: Boolean): AppResult<String> = runCatching {
+            if (refused) return@runCatching null
             val root = Json.parseToJsonElement(response).jsonObject
-            val stop = root["stop_reason"]?.jsonPrimitive?.contentOrNull
-            if (stop == "refusal" || stop == "max_tokens") return@runCatching null
             root["content"]?.jsonArray
                 ?.filter { it.jsonObject["type"]?.jsonPrimitive?.contentOrNull == "text" }
                 ?.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }

@@ -33,19 +33,33 @@ object DedupChecker {
         }
     }
 
-    /** Trùng gần đúng cho nguồn tự động: cùng ví, cùng số tiền, lệch thời gian ≤ 5 phút. */
-    fun isNearDuplicate(candidate: DedupKey, existing: Collection<DedupKey>): Boolean = existing.any {
-        it.walletId == candidate.walletId && it.amount == candidate.amount &&
-            kotlin.math.abs(it.timestamp - candidate.timestamp) <= WINDOW_MILLIS
+    /**
+     * Trùng gần đúng cho nguồn tự động: cùng ví, cùng số tiền, lệch thời gian ≤ 5 phút.
+     * [sameOrigin]: giao dịch vừa ghi từ CHÍNH nơi phát này với nội dung khác — một app ngân hàng không báo
+     * một khoản hai lần bằng hai nội dung khác nhau, nên chúng không "che" giao dịch mới (2 khoản cùng số tiền
+     * liên tiếp vẫn được ghi đủ); bản app + SMS của cùng một khoản vẫn bị coi là trùng (D104).
+     */
+    fun isNearDuplicate(
+        candidate: DedupKey,
+        existing: Collection<DedupKey>,
+        sameOrigin: Collection<DedupKey> = emptyList(),
+    ): Boolean {
+        fun near(k: DedupKey) = k.walletId == candidate.walletId && k.amount == candidate.amount &&
+            kotlin.math.abs(k.timestamp - candidate.timestamp) <= WINDOW_MILLIS
+        return existing.count(::near) > sameOrigin.count(::near)
     }
+
+    /** Băm nội dung cho nguồn thông báo: cùng nội dung (kể cả thông báo được đăng lại/gộp) ⇒ cùng hash. */
+    fun contentHash(profileId: Long, source: TransactionSource, fingerprint: String): String =
+        sha256("$profileId|${source.name}|$fingerprint")
+
+    fun sha256(raw: String): String = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
+        .joinToString("") { "%02x".format(it) }
 
     /**
      * Băm SHA-256 lưu vào `dedupHash` (unique theo hồ sơ) — chặn trùng ở tầng DB khi chạy song song.
      * [occurrence] phân biệt các giao dịch giống hệt nhau hợp lệ trong cùng một tệp.
      */
-    fun hash(profileId: Long, key: DedupKey, source: TransactionSource, occurrence: Int = 0): String {
-        val raw = "$profileId|${key.amount}|${key.walletId}|${key.timestamp}|${source.name}|$occurrence"
-        return MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-    }
+    fun hash(profileId: Long, key: DedupKey, source: TransactionSource, occurrence: Int = 0): String =
+        sha256("$profileId|${key.amount}|${key.walletId}|${key.timestamp}|${source.name}|$occurrence")
 }

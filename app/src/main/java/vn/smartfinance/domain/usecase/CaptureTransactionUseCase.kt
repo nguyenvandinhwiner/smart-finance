@@ -35,7 +35,8 @@ sealed interface CaptureOutcome {
 
 /**
  * Ghi giao dịch thu thập tự động (thông báo/OCR) vào hồ sơ đang dùng.
- * - Chống trùng: cùng ví + cùng số tiền trong ±5 phút ⇒ bỏ qua ([DedupChecker]).
+ * - Chống trùng: cùng ví + cùng số tiền trong ±5 phút ⇒ bỏ qua ([DedupChecker]), trừ khi khoản trước đến từ
+ *   cùng nơi phát với nội dung khác (2 khoản cùng số tiền liên tiếp); cùng nội dung ⇒ trùng `dedupHash` (D104).
  * - Ví: tài khoản có tên chứa tên ngân hàng (vd "MBBank"), nếu không có thì "Tiền Thẻ", rồi ví đầu tiên.
  * - Danh mục tạm: "Khác" (chi) / "Thu Nhập Khác" (thu); lời nhắn chung chung ⇒ `PENDING_NOTE`.
  * Mutex đảm bảo 2 thông báo cùng lúc (app + SMS) không lọt qua kiểm tra trùng.
@@ -50,6 +51,16 @@ class CaptureTransactionUseCase @Inject constructor(
 ) {
     private val mutex = Mutex()
 
+    /** Giao dịch vừa ghi gần đây kèm nơi phát (chỉ trong bộ nhớ, dùng trong cửa sổ ±5 phút). */
+    private data class Recent(val profileId: Long, val origin: String?, val key: DedupKey)
+
+    private val recent = ArrayDeque<Recent>()
+
+    private fun remember(item: Recent) {
+        recent.addLast(item)
+        while (recent.size > MAX_RECENT) recent.removeFirst()
+    }
+
     suspend operator fun invoke(captured: CapturedTransaction): AppResult<CaptureOutcome> = mutex.withLock {
         if (captured.amount == 0L) return AppResult.Failure(AppError.Validation("Số tiền bằng 0"))
         val profileId = profiles.observeActiveProfileId().first() ?: return AppResult.Success(CaptureOutcome.NoProfile)
@@ -63,7 +74,8 @@ class CaptureTransactionUseCase @Inject constructor(
             is AppResult.Success -> r.data
             is AppResult.Failure -> return r
         }
-        if (DedupChecker.isNearDuplicate(key, nearby)) return AppResult.Success(CaptureOutcome.Duplicate)
+        val sameOrigin = recent.filter { it.profileId == profileId && it.origin != null && it.origin == captured.origin }.map { it.key }
+        if (DedupChecker.isNearDuplicate(key, nearby, sameOrigin)) return AppResult.Success(CaptureOutcome.Duplicate)
         val categoryId = when (val r = fallbackCategory(profileId, income = captured.amount > 0)) {
             is AppResult.Success -> r.data
             is AppResult.Failure -> return r
@@ -73,10 +85,15 @@ class CaptureTransactionUseCase @Inject constructor(
             profileId = profileId, timestamp = captured.timestamp, amount = captured.amount, walletId = wallet.id,
             categoryId = categoryId, note = composeNote(captured),
             status = if (pending) TransactionStatus.PENDING_NOTE else TransactionStatus.CONFIRMED,
-            source = captured.source, dedupHash = DedupChecker.hash(profileId, key, captured.source),
+            source = captured.source,
+            dedupHash = captured.fingerprint?.let { DedupChecker.contentHash(profileId, captured.source, it) }
+                ?: DedupChecker.hash(profileId, key, captured.source),
         )
         when (val r = transactions.add(transaction)) {
-            is AppResult.Success -> AppResult.Success(CaptureOutcome.Saved(r.data, pending))
+            is AppResult.Success -> {
+                remember(Recent(profileId, captured.origin, key))
+                AppResult.Success(CaptureOutcome.Saved(r.data, pending))
+            }
             is AppResult.Failure -> if (r.error == AppError.Duplicate) AppResult.Success(CaptureOutcome.Duplicate) else r
         }
     }
@@ -96,6 +113,7 @@ class CaptureTransactionUseCase @Inject constructor(
         const val INCOME_FALLBACK = "Thu Nhập Khác"
         const val CARD_WALLET = "Tiền Thẻ"
         private const val WINDOW = DedupChecker.WINDOW_MILLIS
+        private const val MAX_RECENT = 50
 
         fun pickWallet(all: List<Account>, bankId: String?, bankName: String?): Account? {
             val usable = all.filter { !it.archived && it.type != AccountType.DEBT_BOOK }

@@ -99,4 +99,19 @@ object BuiltInBankRules {
     )
 
     val ALL: List<BankRule> = listOf(MB_BANK, VIETCOMBANK, TECHCOMBANK, VIB, ACB, BIDV, MOMO, ZALOPAY)
+
+    /**
+     * Mẫu chung cho ngân hàng chưa có quy tắc riêng (hoặc đã đổi định dạng) — xét SAU mọi quy tắc riêng (D96).
+     * Chặt để tránh nhận nhầm: phải có chữ "số dư"/"SD:" VÀ số tiền có dấu +/− với phân cách hàng nghìn ("+500,000 VND").
+     */
+    val GENERIC = BankRule(
+        bankId = "generic", displayName = "Ngân hàng khác",
+        packageNames = emptyList(),
+        keywords = listOf("so du", "sd:"),
+        amountPattern = """$SIGN\s*(?:VND\s*)?(?<amount>\d{1,3}(?:[.,]\d{3})+)(?:[.,]\d{1,2}(?!\d))?""",
+        timePattern = """(?<time>\d{2}[/-]\d{2}[/-]\d{2,4}\s+\d{2}:\d{2}(?::\d{2})?|\d{2}:\d{2}(?::\d{2})?\s+\d{2}/\d{2}/\d{4})""",
+        timeFormats = TIME_FORMATS + listOf("dd-MM-yyyy HH:mm:ss", "dd-MM-yyyy HH:mm"),
+        accountPattern = """\b(?:TK|Tai khoan)\s*(?:[A-Z]{2,5}\s*)?:?\s*(?<acc>[\dxX*]{4,})""",
+        messagePattern = """\b(?:ND|Noi dung|Loi nhan|Ref)\b\s*:?\s*(?<msg>.+)""",
+    )
 }

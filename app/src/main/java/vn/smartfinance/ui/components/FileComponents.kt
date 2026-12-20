@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -99,7 +100,8 @@ fun MessageDialog(title: String, message: String, button: String = "Đóng", onD
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(message) },
+        // Cho phép bôi đen để chép (vd tên gói + SHA-1 trong lỗi đăng nhập Google).
+        text = { SelectionContainer { Text(message) } },
         confirmButton = { TextButton(onClick = onDismiss) { Text(button) } },
     )
 }

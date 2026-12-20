@@ -64,7 +64,7 @@ private fun HeatCell(day: HeatDay, selected: Boolean, modifier: Modifier, onSele
         Text(
             day.date.dayOfMonth.toString(),
             style = MaterialTheme.typography.labelMedium,
-            color = if (day.level >= 3) Color.White else MaterialTheme.colorScheme.onSurface,
+            color = if (day.level >= 3) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

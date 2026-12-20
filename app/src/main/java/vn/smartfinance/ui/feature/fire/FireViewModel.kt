@@ -1,5 +1,6 @@
 package vn.smartfinance.ui.feature.fire
 
+import vn.smartfinance.domain.usecase.ObserveVisibleProfileUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -13,12 +14,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import vn.smartfinance.domain.finance.FireBaseline
 import vn.smartfinance.domain.finance.FireCalculator
 import vn.smartfinance.domain.finance.FirePlan
+import vn.smartfinance.domain.finance.FireScenario
+import vn.smartfinance.domain.finance.FireTarget
+import vn.smartfinance.domain.finance.PortfolioSummary
 import vn.smartfinance.domain.repository.ProfileRepository
 import vn.smartfinance.domain.usecase.ObservePortfolioUseCase
 import vn.smartfinance.domain.usecase.ObserveReportSourceUseCase
@@ -26,24 +29,38 @@ import vn.smartfinance.ui.components.appZone
 import java.time.YearMonth
 import javax.inject.Inject
 
-/** Thanh trượt: [contribution] null = dùng số tiết kiệm thực tế mỗi tháng. */
-data class FireParams(val contribution: Long? = null, val returnBps: Int = DEFAULT_RETURN_BPS) {
+/** Giả định "Kỳ vọng": [contribution] null = dùng số tiết kiệm thực tế mỗi tháng. */
+data class FireParams(
+    val contribution: Long? = null,
+    val returnBps: Int = DEFAULT_RETURN_BPS,
+    val applied: FireScenario = FireScenario.EXPECTED,
+) {
     companion object {
         const val DEFAULT_RETURN_BPS = 800
     }
 }
 
+/** Kết quả một kịch bản; [standard]/[lean] = mốc rút 4% / 5% mỗi năm. */
+data class ScenarioResult(val scenario: FireScenario, val contribution: Long, val returnBps: Int, val plan: FirePlan) {
+    val standard: FireTarget get() = plan.targets.first { it.withdrawalRateBps == FireCalculator.STANDARD_BPS }
+    val lean: FireTarget get() = plan.targets.first { it.withdrawalRateBps == FireCalculator.LEAN_BPS }
+}
+
 data class FireUiState(
     val baseline: FireBaseline? = null,
-    val capital: Long = 0,
+    val summary: PortfolioSummary? = null,
     val params: FireParams = FireParams(),
-    val plan: FirePlan? = null,
+    val scenarios: List<ScenarioResult> = emptyList(),
 ) {
+    val capital: Long get() = summary?.total ?: 0
+    /** Vốn góp "Kỳ vọng" (thanh trượt). */
     val contribution: Long get() = params.contribution ?: baseline?.monthlySaving ?: 0
+    val applied: ScenarioResult? get() = scenarios.firstOrNull { it.scenario == params.applied }
 }
 
 @HiltViewModel
 class FireViewModel @Inject constructor(
+    private val visibleProfile: ObserveVisibleProfileUseCase,
     profiles: ProfileRepository,
     reportSource: ObserveReportSourceUseCase,
     portfolio: ObservePortfolioUseCase,
@@ -54,11 +71,11 @@ class FireViewModel @Inject constructor(
 
     init {
         viewModelScope.launch(CoroutineExceptionHandler { _, _ -> }) {
-            profiles.observeActiveProfileId().filterNotNull().distinctUntilChanged().collectLatest { id ->
+            visibleProfile().collectLatest { id ->
                 val inputs = combine(reportSource(id), portfolio(id, appZone)) { source, summary ->
-                    FireCalculator.baseline(source.transactions, source.categories, YearMonth.now(appZone), appZone) to summary.total
+                    FireCalculator.baseline(source.transactions, source.categories, YearMonth.now(appZone), appZone) to summary
                 }
-                combine(inputs, params) { (baseline, capital), p -> compute(baseline, capital, p) }
+                combine(inputs, params) { (baseline, summary), p -> compute(baseline, summary, p) }
                     .flowOn(Dispatchers.Default)
                     .collect { s -> _state.value = s }
             }
@@ -69,10 +86,17 @@ class FireViewModel @Inject constructor(
 
     fun setReturn(bps: Int) = params.update { it.copy(returnBps = bps.coerceIn(0, MAX_RETURN_BPS)) }
 
-    private fun compute(baseline: FireBaseline, capital: Long, p: FireParams): FireUiState {
-        val state = FireUiState(baseline, capital, p)
-        val plan = FireCalculator.plan(baseline.avgMonthlyExpense * MONTHS, capital.coerceAtLeast(0), state.contribution, p.returnBps)
-        return state.copy(plan = plan)
+    fun apply(scenario: FireScenario) = params.update { it.copy(applied = scenario) }
+
+    private fun compute(baseline: FireBaseline, summary: PortfolioSummary, p: FireParams): FireUiState {
+        val state = FireUiState(baseline, summary, p)
+        val annualExpense = baseline.avgMonthlyExpense * MONTHS
+        val scenarios = FireScenario.entries.map { s ->
+            val contribution = s.contribution(state.contribution)
+            val returnBps = s.returnBps(p.returnBps)
+            ScenarioResult(s, contribution, returnBps, FireCalculator.plan(annualExpense, state.capital.coerceAtLeast(0), contribution, returnBps))
+        }
+        return state.copy(scenarios = scenarios)
     }
 
     companion object {

@@ -129,7 +129,7 @@ private fun AdvancedFields(provider: AiProviderId, draft: ProviderDraft, viewMod
     }
     field("Custom Base URL (để trống = mặc định)", draft.baseUrl) { draft.copy(baseUrl = it) }
     field("Model nhanh (phân loại, tách câu)", draft.fastModel) { draft.copy(fastModel = it) }
-    field("Model phân tích (hỏi đáp)", draft.smartModel) { draft.copy(smartModel = it) }
+    field("Model phân tích (nhận xét chi tiêu)", draft.smartModel) { draft.copy(smartModel = it) }
     OutlinedButton(onClick = { viewModel.saveAdvanced(provider) }) { Text("Lưu cấu hình") }
 }
 

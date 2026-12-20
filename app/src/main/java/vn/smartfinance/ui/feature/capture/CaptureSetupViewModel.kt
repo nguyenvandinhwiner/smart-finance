@@ -22,6 +22,8 @@ import vn.smartfinance.domain.repository.CaptureSettingsRepository
 import vn.smartfinance.domain.repository.FeatureConfigRepository
 import vn.smartfinance.domain.repository.ProfileRepository
 import vn.smartfinance.service.CaptureCoordinator
+import vn.smartfinance.service.CaptureDiagnostics
+import vn.smartfinance.service.CaptureDiagnosticsState
 import javax.inject.Inject
 
 data class CaptureSetupUiState(
@@ -30,6 +32,7 @@ data class CaptureSetupUiState(
     val banks: List<String> = emptyList(),
     val syncing: Boolean = false,
     val message: String? = null,
+    val diagnostics: CaptureDiagnosticsState = CaptureDiagnosticsState(),
 )
 
 /** Màn Thiết lập Quét tự động: bật/tắt, giờ nhắc, OCR ảnh chụp màn hình, URL quy tắc ngân hàng. */
@@ -40,13 +43,18 @@ class CaptureSetupViewModel @Inject constructor(
     private val settings: CaptureSettingsRepository,
     private val rules: BankRulesRepository,
     private val coordinator: CaptureCoordinator,
+    diagnostics: CaptureDiagnostics,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CaptureSetupUiState(banks = rules.supportedBanks()))
     val state: StateFlow<CaptureSetupUiState> = _state.asStateFlow()
     private var profileId: Long? = null
     private val errors = CoroutineExceptionHandler { _, _ -> _state.update { it.copy(syncing = false, message = "Đã xảy ra lỗi") } }
 
+    /** Quyền Truy cập thông báo ở lần quay lại màn trước; null = chưa đọc lần nào. */
+    private var hadAccess: Boolean? = null
+
     init {
+        viewModelScope.launch(errors) { diagnostics.state.collect { d -> _state.update { it.copy(diagnostics = d) } } }
         viewModelScope.launch(errors) {
             profiles.observeActiveProfileId().filterNotNull().distinctUntilChanged().collectLatest { id ->
                 profileId = id
@@ -58,9 +66,15 @@ class CaptureSetupViewModel @Inject constructor(
     }
 
     /** Quay lại màn (vd sau khi cấp quyền ở Cài đặt hệ thống): áp lại lịch chạy ngầm, cập nhật danh sách ngân hàng. */
-    fun onResume() {
+    fun onResume(notificationAccess: Boolean) {
         coordinator.refresh()
         _state.update { it.copy(banks = rules.supportedBanks()) }
+        // Vừa cấp quyền đọc thông báo mà công tắc còn tắt ⇒ bật luôn (trước đây dễ quên ⇒ không nhận giao dịch nào).
+        if (hadAccess == false && notificationAccess && !_state.value.enabled) {
+            setEnabled(true)
+            _state.update { it.copy(message = "Đã bật Quét tự động") }
+        }
+        hadAccess = notificationAccess
     }
 
     fun setEnabled(enabled: Boolean) = launchResult { features.setEnabled(profileId ?: return@launchResult null, AppFeature.BANK_NOTIFICATION_SCAN, enabled) }
@@ -68,6 +82,8 @@ class CaptureSetupViewModel @Inject constructor(
     fun setScreenshotOcr(enabled: Boolean) = launchResult { settings.setScreenshotOcrEnabled(enabled) }
 
     fun setReminderTime(hour: Int, minute: Int) = launchResult { settings.setReminderTime(hour, minute) }
+
+    fun setScreenshotScanTime(hour: Int, minute: Int) = launchResult { settings.setScreenshotScanTime(hour, minute) }
 
     fun saveRemoteUrl(url: String) {
         val clean = url.trim()
@@ -85,6 +101,8 @@ class CaptureSetupViewModel @Inject constructor(
             _state.update { it.copy(syncing = false, message = message, banks = rules.supportedBanks()) }
         }
     }
+
+    fun showMessage(message: String) = _state.update { it.copy(message = message) }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
 

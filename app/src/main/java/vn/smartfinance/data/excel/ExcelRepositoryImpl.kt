@@ -3,6 +3,8 @@ package vn.smartfinance.data.excel
 import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.data.io.DocumentStreams
 import vn.smartfinance.data.io.ioCall
+import vn.smartfinance.data.local.dao.AccountDao
+import vn.smartfinance.data.local.dao.InvestmentDao
 import vn.smartfinance.data.local.dao.TransactionDao
 import vn.smartfinance.domain.model.ImportReport
 import vn.smartfinance.domain.model.TransactionStatus
@@ -12,13 +14,25 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Xuất mọi giao dịch CONFIRMED đúng 11 cột, `Thời Gian` dạng text như tệp gốc, `Số Tiền` định dạng `#,##0`. */
+/**
+ * Sheet 1: mọi giao dịch CONFIRMED đúng 11 cột, `Thời Gian` dạng text như tệp gốc, `Số Tiền` định dạng `#,##0`.
+ * Sheet 2–3: "Tài Khoản" và "Đầu Tư" ([HoldingsSheets], D98) để sao lưu/khôi phục được Tiết kiệm và Đầu tư.
+ */
 @Singleton
-class ExcelExporter @Inject constructor(private val dao: TransactionDao) {
+class ExcelExporter @Inject constructor(
+    private val dao: TransactionDao,
+    private val accounts: AccountDao,
+    private val investments: InvestmentDao,
+) {
 
     suspend fun export(profileId: Long, output: OutputStream): Int {
         val rows = dao.exportRows(profileId, TransactionStatus.CONFIRMED)
-        XlsxWriter.write(output, RecordColumns.SHEET_NAME, RecordColumns.ORDER, rows.asSequence().map(::toCells))
+        val sheets = listOf(
+            XlsxSheet(RecordColumns.SHEET_NAME, RecordColumns.ORDER, rows.asSequence().map(::toCells)),
+            XlsxSheet(HoldingsSheets.ACCOUNTS, HoldingsSheets.ACCOUNT_HEADER, accounts.getByProfile(profileId).asSequence().map(HoldingsSheets::accountCells)),
+            XlsxSheet(HoldingsSheets.INVESTMENTS, HoldingsSheets.INVESTMENT_HEADER, investments.getByProfile(profileId).asSequence().map(HoldingsSheets::investmentCells)),
+        )
+        XlsxWriter.write(output, sheets)
         return rows.size
     }
 

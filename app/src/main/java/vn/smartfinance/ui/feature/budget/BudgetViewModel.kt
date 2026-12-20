@@ -1,5 +1,6 @@
 package vn.smartfinance.ui.feature.budget
 
+import vn.smartfinance.domain.usecase.ObserveVisibleProfileUseCase
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,6 +41,7 @@ data class BudgetUiState(
 
 @HiltViewModel
 class BudgetViewModel @Inject constructor(
+    private val visibleProfile: ObserveVisibleProfileUseCase,
     private val profiles: ProfileRepository,
     categories: CategoryRepository,
     private val observeOverview: ObserveBudgetOverviewUseCase,
@@ -54,7 +56,7 @@ class BudgetViewModel @Inject constructor(
 
     init {
         viewModelScope.launch(errors) {
-            val profile = profiles.observeActiveProfileId().filterNotNull().distinctUntilChanged()
+            val profile = visibleProfile()
             combine(profile, month) { id, m -> id to m }.collectLatest { (id, m) ->
                 profileId = id
                 _state.update { it.copy(month = m) }

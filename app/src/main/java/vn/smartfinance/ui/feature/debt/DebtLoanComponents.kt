@@ -11,7 +11,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import vn.smartfinance.core.common.Money
+import vn.smartfinance.ui.components.MoneyField
 import vn.smartfinance.domain.finance.DebtEntry
 import vn.smartfinance.domain.finance.DebtLoan
 import vn.smartfinance.domain.model.Account
@@ -101,7 +101,7 @@ fun RepaymentDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Còn lại: ${Money.format(remaining)}${target.loan.code?.let { " · Khoản #$it" } ?: ""}")
-                OutlinedTextField(amount, { amount = it }, label = { Text("Số tiền (vd 500k)") }, singleLine = true)
+                MoneyField(amount, { amount = it }, "Số tiền")
                 OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
                     Text((if (receivable) "Nhận vào: " else "Trả từ: ") + (wallets.firstOrNull { it.id == walletId }?.name ?: "Chọn ví"))
                 }

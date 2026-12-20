@@ -1,5 +1,9 @@
 package vn.smartfinance.ui.components
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,13 +66,18 @@ fun AmountText(amount: Long, modifier: Modifier = Modifier, signed: Boolean = tr
     )
 }
 
-/** TopAppBar của Material 3 1.3 còn gắn nhãn experimental — gom opt-in vào một chỗ. */
+/**
+ * Thanh tiêu đề có mũi tên quay lại (theo mẫu `giao dien/`); [onBack] null = màn là một tab, không có nút lùi.
+ * TopAppBar của Material 3 1.3 còn gắn nhãn experimental — gom opt-in vào một chỗ.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackTopBar(title: String, backLabel: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+fun BackTopBar(title: String, backLabel: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
-        title = { Text(title) },
-        navigationIcon = { TextButton(onClick = onBack) { Text("‹ $backLabel") } },
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        navigationIcon = {
+            onBack?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Quay lại $backLabel") } }
+        },
         actions = actions,
     )
 }

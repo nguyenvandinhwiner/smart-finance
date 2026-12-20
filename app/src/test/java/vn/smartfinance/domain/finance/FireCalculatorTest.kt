@@ -63,4 +63,21 @@ class FireCalculatorTest {
     private fun tx(categoryId: Long, amount: Long, date: LocalDate) = Transaction(
         profileId = 1, timestamp = date.atTime(12, 0).toInstant(zone).toEpochMilli(), amount = amount, walletId = 1, categoryId = categoryId,
     )
+
+    @Test
+    fun `kich ban than trong va toi uu quanh gia dinh ky vong`() {
+        assertEquals(700, FireScenario.CONSERVATIVE.returnBps(950))
+        assertEquals(1_200, FireScenario.OPTIMISTIC.returnBps(950))
+        assertEquals(25_000_000L, FireScenario.CONSERVATIVE.contribution(30_000_000))
+        assertEquals(35_000_000L, FireScenario.OPTIMISTIC.contribution(30_000_000))
+        assertEquals(0, FireScenario.CONSERVATIVE.returnBps(100))
+    }
+
+    @Test
+    fun `tien do va thu nhap thu dong theo quy tac 4 phan tram`() {
+        assertEquals(6.42, FireCalculator.progressPercent(425_000_000, 6_620_000_000), 0.01)
+        assertEquals(100.0, FireCalculator.progressPercent(9, 5), 0.0)
+        assertEquals(0.0, FireCalculator.progressPercent(-5, 5), 0.0)
+        assertEquals(22_066_666L, FireCalculator.monthlyPassiveIncome(6_620_000_000))
+    }
 }

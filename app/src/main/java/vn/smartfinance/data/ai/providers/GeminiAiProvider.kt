@@ -16,6 +16,7 @@ import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.core.common.flatMap
 import vn.smartfinance.core.common.map
 import vn.smartfinance.data.ai.AiHttp
+import vn.smartfinance.data.ai.OverloadRetry
 import vn.smartfinance.domain.ai.AiCategorization
 import vn.smartfinance.domain.ai.AiContext
 import vn.smartfinance.domain.ai.AiDraftEntry
@@ -24,8 +25,8 @@ import vn.smartfinance.domain.ai.AiProvider
 import vn.smartfinance.domain.ai.AiProviderId
 import vn.smartfinance.domain.ai.AiTask
 import vn.smartfinance.domain.ai.CategorizeInput
-import vn.smartfinance.domain.ai.chat.ChatFacts
-import vn.smartfinance.domain.ai.chat.ChatQuery
+import vn.smartfinance.domain.ai.advice.AdviceInput
+import vn.smartfinance.domain.ai.advice.AdvicePlan
 import javax.inject.Inject
 
 /**
@@ -45,18 +46,16 @@ class GeminiAiProvider @Inject constructor(private val http: AiHttp) : AiProvide
         generate(endpoint, AiTask.PARSE_ENTRIES, CloudPrompts.PARSE_SYSTEM, CloudPrompts.parseUser(text, context), CloudPrompts.PARSE_SCHEMA)
             .flatMap { CloudPrompts.readEntries(it, context) }
 
-    override suspend fun planQuestion(question: String, context: AiContext, endpoint: AiEndpoint?): AppResult<ChatQuery> =
-        generate(endpoint, AiTask.CLASSIFY, ChatPrompts.PLAN_SYSTEM, ChatPrompts.planUser(question, context), ChatPrompts.PLAN_SCHEMA)
-            .flatMap { ChatPrompts.readPlan(it, context) }
+    /** Gợi ý danh mục & ngân sách (D100) bằng model phân tích, đầu ra JSON theo schema. */
+    override suspend fun advise(input: AdviceInput, endpoint: AiEndpoint?): AppResult<AdvicePlan> =
+        generate(endpoint, AiTask.ANALYZE, AdvicePrompts.SYSTEM, AdvicePrompts.user(input), AdvicePrompts.SCHEMA)
+            .flatMap(AdvicePrompts::read)
 
-    /** Diễn giải bằng model phân tích (mặc định gemini-3.8-flash), trả văn bản thường. */
-    override suspend fun explain(question: String, facts: ChatFacts, endpoint: AiEndpoint?): AppResult<String> =
-        generate(endpoint, AiTask.ANALYZE, ChatPrompts.EXPLAIN_SYSTEM, ChatPrompts.explainUser(question, facts), schema = null)
-            .map(ChatPrompts::cleanAnswer)
-
-    /** Đọc thông tin model: xác nhận key + tên model mà không tốn lượt gọi sinh nội dung. */
+    /** Đọc thông tin CẢ HAI model (nhanh + phân tích): xác nhận key + tên model mà không tốn lượt sinh nội dung. */
     override suspend fun ping(endpoint: AiEndpoint): AppResult<Unit> =
-        http.get("${base(endpoint)}/v1beta/models/${endpoint.settings.fastModel}", headers(endpoint)).map { }
+        endpoint.settings.models().fold(AppResult.Success(Unit) as AppResult<Unit>) { acc, model ->
+            acc.flatMap { http.get("${base(endpoint)}/v1beta/models/$model", headers(endpoint)).map { } }
+        }
 
     private suspend fun generate(
         endpoint: AiEndpoint?,
@@ -66,11 +65,14 @@ class GeminiAiProvider @Inject constructor(private val http: AiHttp) : AiProvide
         schema: JsonSchema?,
     ): AppResult<String> {
         val target = endpoint ?: return AppResult.Failure(AppError.AuthRequired)
-        val url = "${base(target)}/v1beta/models/${target.settings.modelFor(task)}:generateContent"
-        return http.post(url, headers(target), body(system, user, schema).toString()).flatMap(::extractText)
+        val slow = task == AiTask.ANALYZE
+        val body = body(system, user, schema, slow).toString()
+        return OverloadRetry.run(target.settings.modelsFor(task)) { model ->
+            http.post("${base(target)}/v1beta/models/$model:generateContent", headers(target), body, slow)
+        }.flatMap(::extractText)
     }
 
-    private fun body(system: String, user: String, schema: JsonSchema?): JsonObject = buildJsonObject {
+    private fun body(system: String, user: String, schema: JsonSchema?, long: Boolean): JsonObject = buildJsonObject {
         putJsonObject("systemInstruction") { putJsonArray("parts") { addJsonObject { put("text", system) } } }
         putJsonArray("contents") {
             addJsonObject {
@@ -83,7 +85,8 @@ class GeminiAiProvider @Inject constructor(private val http: AiHttp) : AiProvide
                 put("responseMimeType", "application/json")
                 put("responseSchema", schema.toGemini())
             }
-            put("maxOutputTokens", MAX_OUTPUT_TOKENS)
+            // Model phân tích có suy luận: token suy nghĩ tính chung vào hạn mức này, quá thấp ⇒ JSON bị cắt.
+            put("maxOutputTokens", if (long) MAX_ANALYZE_TOKENS else MAX_OUTPUT_TOKENS)
         }
     }
 
@@ -94,9 +97,20 @@ class GeminiAiProvider @Inject constructor(private val http: AiHttp) : AiProvide
     companion object {
         private const val DEFAULT_BASE = "https://generativelanguage.googleapis.com"
         private const val MAX_OUTPUT_TOKENS = 4096
+        private const val MAX_ANALYZE_TOKENS = 16384
 
         /** Ghép các phần `text` của ứng viên đầu tiên; không có ⇒ lỗi (bị chặn an toàn, hết token…). */
-        fun extractText(response: String): AppResult<String> = runCatching {
+        fun extractText(response: String): AppResult<String> {
+            if (finishReason(response) == "MAX_TOKENS") return AppResult.Failure(AppError.Validation(CUT_OFF))
+            return text(response)
+        }
+
+        private fun finishReason(response: String): String? = runCatching {
+            Json.parseToJsonElement(response).jsonObject["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+                ?.get("finishReason")?.jsonPrimitive?.contentOrNull
+        }.getOrNull()
+
+        private fun text(response: String): AppResult<String> = runCatching {
             val candidate = Json.parseToJsonElement(response).jsonObject["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
             candidate?.get("content")?.jsonObject?.get("parts")?.jsonArray
                 ?.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }

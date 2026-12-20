@@ -46,7 +46,7 @@ fun CaptureSetupScreen(onBack: () -> Unit, viewModel: CaptureSetupViewModel = hi
     var refreshTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         refreshTick++
-        viewModel.onResume()
+        viewModel.onResume(PermissionStatus.read(context).notificationAccess)
     }
     val permissions = remember(refreshTick) { PermissionStatus.read(context) }
     val snackbar = remember { SnackbarHostState() }
@@ -69,27 +69,39 @@ fun CaptureSetupScreen(onBack: () -> Unit, viewModel: CaptureSetupViewModel = hi
             Section("1. Cấp quyền")
             PermissionSection(permissions, state.settings.screenshotOcrEnabled, onChanged = {
                 refreshTick++
-                viewModel.onResume()
+                viewModel.onResume(PermissionStatus.read(context).notificationAccess)
             })
+            HorizontalDivider()
+            Section("Kiểm tra hoạt động")
+            DiagnosticsSection(state.enabled, permissions.notificationAccess, state.diagnostics, onEnable = { viewModel.setEnabled(true) })
             HorizontalDivider()
             Section("2. Tuỳ chọn")
             ToggleRow(
                 title = "Quét ảnh chụp màn hình biên lai (OCR)",
-                detail = "Nhận diện ảnh chụp màn hình chuyển khoản thành công bằng ML Kit, chạy trên máy",
+                detail = "Mỗi ngày quét 1 lần các ảnh chụp chuyển khoản mới bằng ML Kit, chạy trên máy",
                 checked = state.settings.screenshotOcrEnabled,
                 onChange = viewModel::setScreenshotOcr,
             )
-            val time = "%02d:%02d".format(state.settings.reminderHour, state.settings.reminderMinute)
-            ListItem(
-                headlineContent = { Text("Giờ nhắc bổ sung ghi chú") },
-                supportingContent = { Text("Mỗi ngày gửi 1 thông báo tổng hợp giao dịch chờ ghi chú") },
-                trailingContent = { Text(time, style = MaterialTheme.typography.titleMedium) },
-                modifier = Modifier.clickable {
-                    TimePickerDialog(context, { _, h, m -> viewModel.setReminderTime(h, m) },
-                        state.settings.reminderHour, state.settings.reminderMinute, true).show()
-                },
+            if (state.settings.screenshotOcrEnabled) {
+                TimeRow(
+                    title = "Giờ quét ảnh hằng ngày",
+                    detail = "Nên đặt trước giờ nhắc để giao dịch quét được có trong thông báo tổng hợp",
+                    hour = state.settings.screenshotScanHour,
+                    minute = state.settings.screenshotScanMinute,
+                    onPick = viewModel::setScreenshotScanTime,
+                )
+            }
+            TimeRow(
+                title = "Giờ nhắc bổ sung ghi chú",
+                detail = "Mỗi ngày gửi 1 thông báo tổng hợp giao dịch chờ ghi chú",
+                hour = state.settings.reminderHour,
+                minute = state.settings.reminderMinute,
+                onPick = viewModel::setReminderTime,
             )
             RemoteRulesField(state.settings.remoteRulesUrl.orEmpty(), state.syncing, viewModel::saveRemoteUrl)
+            HorizontalDivider()
+            Section("3. Đồng bộ Google Sheets")
+            SheetSyncSection(onMessage = viewModel::showMessage)
             HorizontalDivider()
             Section("Ngân hàng & ví hỗ trợ (${state.banks.size})")
             Text(
@@ -122,6 +134,19 @@ private fun RemoteRulesField(saved: String, syncing: Boolean, onSave: (String) -
             Button(onClick = { onSave(url) }, enabled = !syncing) { Text(if (url.isBlank()) "Lưu" else "Lưu & cập nhật") }
         }
     }
+}
+
+@Composable
+private fun TimeRow(title: String, detail: String, hour: Int, minute: Int, onPick: (Int, Int) -> Unit) {
+    val context = LocalContext.current
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(detail) },
+        trailingContent = { Text("%02d:%02d".format(hour, minute), style = MaterialTheme.typography.titleMedium) },
+        modifier = Modifier.clickable {
+            TimePickerDialog(context, { _, h, m -> onPick(h, m) }, hour, minute, true).show()
+        },
+    )
 }
 
 @Composable

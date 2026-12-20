@@ -23,6 +23,20 @@ data class FireBaseline(
 /** Một mức rút vốn an toàn: FI Number = chi tiêu năm / tỷ lệ rút; [monthsToReach] null = quá [FireCalculator.MAX_YEARS] năm. */
 data class FireTarget(val withdrawalRateBps: Int, val fiNumber: Long, val monthsToReach: Int?)
 
+/**
+ * Kịch bản tích luỹ so với giả định "Kỳ vọng": lợi suất ±[returnDeltaBps], vốn góp × [num]/[den]
+ * (mẫu: 7%/25tr · 9,5%/30tr · 12%/35tr).
+ */
+enum class FireScenario(val label: String, val returnDeltaBps: Int, val num: Long, val den: Long) {
+    CONSERVATIVE("Thận trọng", -250, 5, 6),
+    EXPECTED("Kỳ vọng", 0, 1, 1),
+    OPTIMISTIC("Tối ưu", 250, 7, 6),
+    ;
+
+    fun returnBps(base: Int): Int = (base + returnDeltaBps).coerceAtLeast(0)
+    fun contribution(base: Long): Long = base * num / den
+}
+
 data class FirePlan(
     val targets: List<FireTarget>,
     /** Vốn dự phóng cuối mỗi năm, phần tử 0 = hiện tại. */
@@ -57,6 +71,18 @@ object FireCalculator {
         val inWindow = transactions.filter { YearMonth.from(it.date(zone)).let { m -> m >= start && m < end } }
         return FireBaseline(count, inWindow.sumOf(flow::expense) / count, inWindow.sumOf(flow::income) / count)
     }
+
+    /** Mức chuẩn (rút 4%/năm) và mức tối thiểu Lean FIRE (rút 5%/năm). */
+    const val STANDARD_BPS = 400
+    const val LEAN_BPS = 500
+
+    /** Tiến độ tới [target] theo phần trăm, chặn trong 0..100. */
+    fun progressPercent(capital: Long, target: Long): Double =
+        if (target <= 0) 100.0 else (capital.coerceAtLeast(0) * 100.0 / target).coerceIn(0.0, 100.0)
+
+    /** Thu nhập thụ động mỗi tháng nếu rút [rateBps]/năm từ [capital]. */
+    fun monthlyPassiveIncome(capital: Long, rateBps: Int = STANDARD_BPS): Long =
+        (capital.coerceAtLeast(0) * rateBps / BPS / MONTHS_PER_YEAR).toLong()
 
     fun fiNumber(annualExpense: Long, withdrawalRateBps: Int): Long = (annualExpense * BPS / withdrawalRateBps).toLong()
 

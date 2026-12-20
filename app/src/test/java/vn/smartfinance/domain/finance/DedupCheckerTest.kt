@@ -44,4 +44,20 @@ class DedupCheckerTest {
         assertNotEquals(h, DedupChecker.hash(1, a, TransactionSource.NOTIFICATION))
         assertNotEquals(h, DedupChecker.hash(1, a, TransactionSource.IMPORT, occurrence = 1))
     }
+
+    @Test
+    fun `giao dich vua ghi tu cung noi phat khong che giao dich moi cung so tien`() {
+        val next = a.copy(timestamp = a.timestamp + 60_000)
+        assertFalse(DedupChecker.isNearDuplicate(next, existing = listOf(a), sameOrigin = listOf(a)))
+        // DB có 2 khoản khớp, chỉ 1 khoản đến từ cùng nơi phát ⇒ khoản còn lại (SMS/OCR) che bản này
+        assertTrue(DedupChecker.isNearDuplicate(next, existing = listOf(a, a.copy(timestamp = a.timestamp + 1)), sameOrigin = listOf(a)))
+    }
+
+    @Test
+    fun `contentHash on dinh theo noi dung va ho so`() {
+        val h = DedupChecker.contentHash(1, TransactionSource.NOTIFICATION, "fp")
+        assertEquals(h, DedupChecker.contentHash(1, TransactionSource.NOTIFICATION, "fp"))
+        assertNotEquals(h, DedupChecker.contentHash(2, TransactionSource.NOTIFICATION, "fp"))
+        assertNotEquals(h, DedupChecker.contentHash(1, TransactionSource.NOTIFICATION, "fp2"))
+    }
 }

@@ -9,6 +9,7 @@ interface CaptureSettingsRepository {
     fun observe(): Flow<CaptureSettings>
     suspend fun setReminderTime(hour: Int, minute: Int): AppResult<Unit>
     suspend fun setScreenshotOcrEnabled(enabled: Boolean): AppResult<Unit>
+    suspend fun setScreenshotScanTime(hour: Int, minute: Int): AppResult<Unit>
     suspend fun setRemoteRulesUrl(url: String?): AppResult<Unit>
 }
 

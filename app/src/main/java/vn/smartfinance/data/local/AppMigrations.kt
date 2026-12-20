@@ -11,5 +11,5 @@ import androidx.room.migration.Migration
  * 5. Không đổi tên hằng enum đã lưu trong DB nếu không có migration cập nhật dữ liệu.
  */
 object AppMigrations {
-    val ALL: Array<Migration> = emptyArray()
+    val ALL: Array<Migration> = arrayOf(Migration3To4())
 }

@@ -51,5 +51,7 @@ class CalculateNetWorthUseCaseTest {
         override suspend fun add(transaction: Transaction): AppResult<Long> = AppResult.Success(1)
         override suspend fun update(transaction: Transaction): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun delete(profileId: Long, transactionId: Long): AppResult<Unit> = AppResult.Success(Unit)
+        override suspend fun deleteAll(profileId: Long, transactionIds: List<Long>): AppResult<Int> = AppResult.Success(0)
+        override suspend fun recategorize(profileId: Long, transactionIds: List<Long>, categoryId: Long): AppResult<Int> = AppResult.Success(0)
     }
 }
