@@ -6,6 +6,9 @@ import java.security.MessageDigest
 /** Định danh tối thiểu để so trùng một giao dịch trong cùng hồ sơ. */
 data class DedupKey(val timestamp: Long, val amount: Long, val walletId: Long)
 
+/** Giao dịch gần thời điểm cần so, kèm ghi chú + nguồn để đối chiếu nội dung chuyển khoản (D108). */
+data class NearbyTransaction(val key: DedupKey, val note: String?, val source: TransactionSource)
+
 /**
  * Chống ghi trùng cho mọi đường nhập tự động (CLAUDE.md §3).
  * - Import Excel: so khớp CHÍNH XÁC theo đa tập (multiset) — nhập lại cùng tệp không thêm dòng nào,

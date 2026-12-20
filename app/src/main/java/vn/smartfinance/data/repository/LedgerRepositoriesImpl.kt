@@ -2,6 +2,7 @@ package vn.smartfinance.data.repository
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import vn.smartfinance.domain.finance.NearbyTransaction
 import vn.smartfinance.core.common.AppError
 import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.data.local.dao.AccountDao
@@ -81,6 +82,10 @@ class TransactionRepositoryImpl @Inject constructor(private val dao: Transaction
 
     override suspend fun dedupKeysBetween(profileId: Long, from: Long, to: Long): AppResult<List<DedupKey>> =
         dbCall { dao.dedupKeysBetween(profileId, from, to) }
+
+    override suspend fun nearbyForDedup(profileId: Long, from: Long, to: Long): AppResult<List<NearbyTransaction>> = dbCall {
+        dao.nearbyForDedup(profileId, from, to).map { NearbyTransaction(DedupKey(it.timestamp, it.amount, it.walletId), it.note, it.source) }
+    }
 
     override suspend fun add(transaction: Transaction): AppResult<Long> = dbCall {
         val now = System.currentTimeMillis()

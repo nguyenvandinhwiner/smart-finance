@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+import vn.smartfinance.domain.model.TransactionSource
 import vn.smartfinance.data.excel.RecordRow
 import vn.smartfinance.data.local.entity.TransactionEntity
 import vn.smartfinance.domain.finance.AccountBalance
@@ -93,6 +94,14 @@ interface TransactionDao {
     )
     suspend fun dedupKeysBetween(profileId: Long, from: Long, to: Long): List<DedupKey>
 
+    @Query(
+        """
+        SELECT timestamp, amount, walletId, note, source FROM transactions
+        WHERE profileId = :profileId AND timestamp BETWEEN :from AND :to
+        """,
+    )
+    suspend fun nearbyForDedup(profileId: Long, from: Long, to: Long): List<NearbyRow>
+
     /** Dữ liệu 11 cột để xuất Excel, theo thời gian tăng dần. */
     @Query(
         """
@@ -121,3 +130,6 @@ interface TransactionDao {
     @Query("UPDATE transactions SET categoryId = :categoryId WHERE profileId = :profileId AND id IN (:ids)")
     suspend fun recategorize(profileId: Long, ids: List<Long>, categoryId: Long): Int
 }
+
+/** Dòng nhẹ cho chống trùng có so nội dung (D108). */
+data class NearbyRow(val timestamp: Long, val amount: Long, val walletId: Long, val note: String?, val source: TransactionSource)

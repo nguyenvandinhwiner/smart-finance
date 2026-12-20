@@ -9,6 +9,7 @@ import vn.smartfinance.domain.finance.DedupChecker
 import vn.smartfinance.domain.finance.DedupKey
 import vn.smartfinance.domain.finance.GenericNoteDetector
 import vn.smartfinance.domain.finance.TransactionFilters
+import vn.smartfinance.domain.finance.TransferContent
 import vn.smartfinance.domain.model.Account
 import vn.smartfinance.domain.model.AccountType
 import vn.smartfinance.domain.model.AppFeature
@@ -52,8 +53,8 @@ class CaptureTransactionUseCase @Inject constructor(
 ) {
     private val mutex = Mutex()
 
-    /** Giao dịch vừa ghi gần đây kèm nơi phát (chỉ trong bộ nhớ, dùng trong cửa sổ ±5 phút). */
-    private data class Recent(val profileId: Long, val origin: String?, val key: DedupKey)
+    /** Giao dịch vừa ghi gần đây kèm nơi phát + nội dung (chỉ trong bộ nhớ, dùng trong cửa sổ ±5 phút). */
+    private data class Recent(val profileId: Long, val origin: String?, val key: DedupKey, val content: String?)
 
     private val recent = ArrayDeque<Recent>()
 
@@ -93,22 +94,29 @@ class CaptureTransactionUseCase @Inject constructor(
         )
         when (val r = transactions.add(transaction)) {
             is AppResult.Success -> {
-                remember(Recent(profileId, captured.origin, key))
+                remember(Recent(profileId, captured.origin, key, transaction.note))
                 AppResult.Success(CaptureOutcome.Saved(r.data, pending))
             }
             is AppResult.Failure -> if (r.error == AppError.Duplicate) AppResult.Success(CaptureOutcome.Duplicate) else r
         }
     }
 
-    /** Ảnh biên lai: so mọi ví trong ±15 phút (khoản đã bắt từ thông báo thì bỏ qua, D107); nguồn khác: D20/D104. */
+    /**
+     * Trùng = cùng số tiền, gần thời gian (ảnh biên lai: mọi ví ±15 phút, D107; nguồn khác: cùng ví ±5 phút, D20/D104)
+     * VÀ cùng nội dung chuyển khoản/người nhận (D108): khoản tự động trước đó có nội dung khác rõ ràng ⇒ là khoản khác.
+     */
     private suspend fun isDuplicate(profileId: Long, key: DedupKey, captured: CapturedTransaction): AppResult<Boolean> {
         val ocr = captured.source == TransactionSource.OCR
         val window = if (ocr) DedupChecker.OCR_WINDOW_MILLIS else WINDOW
-        val nearby = when (val r = transactions.dedupKeysBetween(profileId, key.timestamp - window, key.timestamp + window)) {
-            is AppResult.Success -> r.data
+        val content = composeNote(captured)
+        val nearby = when (val r = transactions.nearbyForDedup(profileId, key.timestamp - window, key.timestamp + window)) {
+            is AppResult.Success -> r.data.filterNot { contentDiffers(it.source, it.note, content) }.map { it.key }
             is AppResult.Failure -> return r
         }
-        val sameOrigin = recent.filter { it.profileId == profileId && it.origin != null && it.origin == captured.origin }.map { it.key }
+        val sameOrigin = recent
+            .filter { it.profileId == profileId && it.origin != null && it.origin == captured.origin }
+            .filterNot { TransferContent.differs(it.content, content) }
+            .map { it.key }
         return AppResult.Success(DedupChecker.isNearDuplicate(key, nearby, sameOrigin, anyWallet = ocr, window = window))
     }
 
@@ -128,6 +136,14 @@ class CaptureTransactionUseCase @Inject constructor(
         const val CARD_WALLET = "Tiền Thẻ"
         private const val WINDOW = DedupChecker.WINDOW_MILLIS
         private const val MAX_RECENT = 50
+        private val AUTOMATIC = setOf(TransactionSource.NOTIFICATION, TransactionSource.OCR)
+
+        /**
+         * Chỉ so nội dung với khoản tự động (thông báo/ảnh — cùng viết từ chữ của ngân hàng). Khoản nhập tay mang ghi chú
+         * người dùng tự đặt nên không so được ⇒ vẫn chặn theo số tiền + thời gian như trước.
+         */
+        fun contentDiffers(existingSource: TransactionSource, existingNote: String?, content: String?): Boolean =
+            existingSource in AUTOMATIC && TransferContent.differs(existingNote, content)
 
         fun pickWallet(all: List<Account>, bankId: String?, bankName: String?): Account? {
             val usable = all.filter { !it.archived && it.type != AccountType.DEBT_BOOK }

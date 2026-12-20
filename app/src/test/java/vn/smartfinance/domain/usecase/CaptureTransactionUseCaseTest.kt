@@ -134,6 +134,36 @@ class CaptureTransactionUseCaseTest {
         assertTrue((useCase(receipt(-30_000, T0), userInitiated = true) as AppResult.Success).data is CaptureOutcome.Saved)
     }
 
+    @Test fun `same amount close in time but different recipient is two transactions`() = runTest {
+        val first = captured(-200_000, "chuyen tien").copy(counterparty = "NGUYEN VAN A", origin = BANK_APP, fingerprint = "a")
+        val second = captured(-200_000, "chuyen tien", at = T0 + 3 * MINUTE).copy(counterparty = "TRAN THI B", origin = SMS_APP, fingerprint = "b")
+        assertTrue((useCase(first) as AppResult.Success).data is CaptureOutcome.Saved)
+        assertTrue((useCase(second) as AppResult.Success).data is CaptureOutcome.Saved)
+        assertEquals(2, ledger.transactions.size)
+    }
+
+    @Test fun `same amount close in time but different message is two transactions`() = runTest {
+        useCase(captured(-50_000, "an sang").copy(origin = BANK_APP, fingerprint = "a"))
+        val other = captured(-50_000, "gui xe", at = T0 + MINUTE).copy(origin = SMS_APP, fingerprint = "b")
+        assertTrue((useCase(other) as AppResult.Success).data is CaptureOutcome.Saved)
+    }
+
+    @Test fun `receipt for a different recipient than the notification is saved`() = runTest {
+        useCase(captured(-75_000, "an trua", bankId = "mbbank", bankName = "MBBank").copy(counterparty = "NGUYEN VAN A"))
+        val receipt = receipt(-75_000, T0 + 2 * MINUTE).copy(message = "mua sach", counterparty = "NHA SACH B")
+        assertTrue((useCase(receipt) as AppResult.Success).data is CaptureOutcome.Saved)
+    }
+
+    @Test fun `manual entry is still matched by amount and time only`() = runTest {
+        ledger.add(
+            vn.smartfinance.domain.model.Transaction(
+                profileId = P, timestamp = T0, amount = -60_000, walletId = 11, categoryId = 1, note = "bun bo voi Lan",
+                source = TransactionSource.MANUAL,
+            ),
+        )
+        assertEquals(CaptureOutcome.Duplicate, (useCase(captured(-60_000, "Thanh toan QR quan bun")) as AppResult.Success).data)
+    }
+
     private class FakeProfiles : ProfileRepository {
         override fun observeProfiles(): Flow<List<Profile>> = emptyFlow()
         override fun observeActiveProfileId(): Flow<Long?> = flowOf(P)

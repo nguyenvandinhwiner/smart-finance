@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import vn.smartfinance.domain.finance.NearbyTransaction
 import vn.smartfinance.core.common.AppError
 import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.domain.finance.AccountBalance
@@ -79,6 +80,12 @@ class FakeLedger(initialCategories: List<Category>) : TransactionRepository, Cat
         AppResult.Success(
             transactions.filter { it.profileId == profileId && it.timestamp in from..to }
                 .map { DedupKey(it.timestamp, it.amount, it.walletId) },
+        )
+
+    override suspend fun nearbyForDedup(profileId: Long, from: Long, to: Long): AppResult<List<NearbyTransaction>> =
+        AppResult.Success(
+            transactions.filter { it.profileId == profileId && it.timestamp in from..to }
+                .map { NearbyTransaction(DedupKey(it.timestamp, it.amount, it.walletId), it.note, it.source) },
         )
 
     override fun observeTransactions(profileId: Long, from: Long, to: Long): Flow<List<Transaction>> = emptyFlow()
