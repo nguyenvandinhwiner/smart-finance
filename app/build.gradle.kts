@@ -24,8 +24,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Mỗi lần phát hành: tăng CẢ HAI số (versionCode phải lớn hơn bản cũ thì Android mới cho cài đè).
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Kho GitHub chứa bản phát hành cho mục "Kiểm tra phiên bản mới" (không phải bí mật).
         buildConfigField("String", "UPDATE_REPO", "\"${project.findProperty("smartfinance.updateRepo") ?: ""}\"")

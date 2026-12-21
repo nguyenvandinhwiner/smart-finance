@@ -31,6 +31,8 @@ keyAlias=smartfinance
 keyPassword=<mật khẩu khoá>
 ```
 
+Khoá mới ⇒ SHA-1 mới: thêm một OAuth Client loại **Android** (package `vn.smartfinance` + SHA-1 của khoá release, lấy bằng `keytool -list -v -keystore smartfinance-release.jks -alias smartfinance`) tại Google Auth Platform → Clients, nếu không bản release sẽ không đăng nhập Google Drive được.
+
 Sao lưu `smartfinance-release.jks` + 2 mật khẩu vào nơi an toàn (USB/ổ cứng ngoài, trình quản lý mật khẩu). Không có `keystore.properties` thì `assembleRelease` vẫn chạy nhưng tạo APK **chưa ký** (không cài được).
 
 ## 3. Mỗi lần phát hành

@@ -7,7 +7,7 @@
 > 4. Thêm mọi quyết định kỹ thuật mới vào bảng **Quyết định kỹ thuật**.
 > Một bước chỉ được tích `[x]` khi cả hai lệnh Gradle đều thành công (xem `CLAUDE.md` §4).
 
-## Trạng thái hiện tại: Hoàn tất 7/7 bước + nâng cấp "Giá tự cập nhật & Gợi ý cắt giảm" + giao diện "Polymer", khoá PIN, đổi tài khoản Google, báo cáo tháng, đăng nhập nhiều tài khoản (D99), Gợi ý thông minh AI (D100), đồng bộ Google Sheets qua Webhook (D105) — bản 1.0.0 (versionCode 2), DB Room v6
+## Trạng thái hiện tại: Hoàn tất 7/7 bước + nâng cấp "Giá tự cập nhật & Gợi ý cắt giảm" + giao diện "Polymer", khoá PIN, đổi tài khoản Google, báo cáo tháng, đăng nhập nhiều tài khoản (D99), Gợi ý thông minh AI (D100), đồng bộ Google Sheets qua Webhook (D105) — bản 1.0.1 (versionCode 3), DB Room v6
 
 ## Lộ trình 7 bước
 - [x] **Bước 1:** Khởi tạo khung dự án Kotlin + Compose + Hilt + Room DB (Multi-Profile, Danh mục 2 cấp, Feature Flags, `default_categories.json`).
@@ -19,6 +19,11 @@
 - [x] **Bước 7:** Module Đầu Tư (Chứng khoán, Tiết kiệm, Vàng, BTC) + FIRE Tracker + AI Financial Chat (đã gỡ, D94) + In-App Updater.
 
 ## Phiên làm việc hiện tại
+- **Đã làm (2026-12-21, tiếp) — Phát hành 1.0.1 (versionCode 3) trên GitHub Releases:**
+  - Tạo khoá ký release `smartfinance-release.jks` (alias `smartfinance`, SHA-1 `FC:3D:E5:1A:…:8D:E4`; `.jks` + `keystore.properties` đã .gitignore). Thêm OAuth Client Android thứ 2 "Smart Finance (release)" cho SHA-1 này (client cũ giữ SHA-1 debug).
+  - `smartfinance.updateRepo=nguyenvandinhwiner/smart-finance`; thêm `README.md` (giới thiệu, link tải, cài đặt, quyền riêng tư).
+  - `testDebugUnitTest` PASS · `assembleRelease` BUILD SUCCESSFUL, APK ký đúng khoá release (apksigner) ⇒ `release/SmartFinance-1.0.1.apk` (~44 MB, không commit).
+  - Lưu ý: máy đang cài bản debug không cài đè được bản release ⇒ sao lưu Drive → gỡ → cài → khôi phục.
 - **Đã làm (2026-12-21, tiếp) — Đưa mã nguồn lên GitHub công khai + publish OAuth (D112):**
   - Google Auth Platform (project smart-518010): Branding có trang chủ + chính sách quyền riêng tư trên GitHub Pages (`github-pages/`, repo `smart-finance-privacy`), domain `nguyenvandinhwiner.github.io`; trạng thái **In production** (chỉ scope `drive.file`, không logo ⇒ không cần xác minh).
   - Quét cây mã + toàn bộ lịch sử git: không có API key/mật khẩu thật; dữ liệu test là số giả. `.gitignore` thêm ảnh ở gốc, `*.xlsx`, `*.enc`, `google-services.json`, `client_secret*.json`, `.env`. Email tác giả commit đổi sang email noreply của GitHub.
