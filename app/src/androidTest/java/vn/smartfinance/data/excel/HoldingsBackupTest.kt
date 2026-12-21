@@ -30,7 +30,7 @@ import java.io.ByteArrayOutputStream
 @RunWith(AndroidJUnit4::class)
 class HoldingsBackupTest {
     private val db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java).build()
-    private val exporter = ExcelExporter(db.transactionDao(), db.accountDao(), db.investmentDao())
+    private val exporter = ExcelExporter(db.transactionDao(), db.accountDao(), db.investmentDao(), db.categoryDao(), db.budgetDao())
     private val importer = ExcelImporter(db)
 
     @After fun close() = db.close()

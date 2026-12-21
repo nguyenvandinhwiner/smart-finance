@@ -16,6 +16,9 @@ interface BudgetDao {
     @Query("SELECT * FROM budgets WHERE profileId = :profileId ORDER BY startAt DESC")
     fun observeByProfile(profileId: Long): Flow<List<BudgetEntity>>
 
+    @Query("SELECT * FROM budgets WHERE profileId = :profileId ORDER BY startAt DESC")
+    suspend fun getByProfile(profileId: Long): List<BudgetEntity>
+
     @Insert
     suspend fun insert(budget: BudgetEntity): Long
 

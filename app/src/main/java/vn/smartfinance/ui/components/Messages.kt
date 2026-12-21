@@ -45,6 +45,8 @@ fun ImportReport.summary(): String = buildString {
     if (createdCategories.isNotEmpty()) append("\nDanh mục mới: ${createdCategories.joinToString()}")
     if (restoredAccounts > 0) append("\nKhôi phục $restoredAccounts ví/sổ tiết kiệm (số dư đầu, lãi suất, kỳ hạn)")
     if (restoredInvestments > 0) append("\nKhôi phục $restoredInvestments khoản đầu tư")
+    if (restoredCategories > 0) append("\nKhôi phục $restoredCategories danh mục (cả danh mục con)")
+    if (restoredBudgets > 0) append("\nKhôi phục $restoredBudgets ngân sách")
     if (issues.isNotEmpty()) {
         append("\n${issues.size} dòng cần xem lại:")
         issues.take(MAX_ISSUES).forEach { append("\n• Dòng ${it.rowNumber}: ${it.reason}") }

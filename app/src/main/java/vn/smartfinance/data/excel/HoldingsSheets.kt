@@ -79,7 +79,7 @@ object HoldingsSheets {
         sheets.entries.firstOrNull { RecordColumns.normalize(it.key) == RecordColumns.normalize(name) }?.value
 
     /** Dòng đầu là header (cột tìm theo tên nên đổi thứ tự cột vẫn đọc được); dòng trống bị bỏ. */
-    private fun <T> read(rows: List<SheetRow>, map: ((String) -> String?) -> T?): List<T> {
+    internal fun <T> read(rows: List<SheetRow>, map: ((String) -> String?) -> T?): List<T> {
         val header = rows.firstOrNull() ?: return emptyList()
         val index = header.cells.withIndex().mapNotNull { (i, v) -> v?.let { RecordColumns.normalize(it) to i } }.toMap()
         return rows.drop(1).filter { row -> row.cells.any { !it.isNullOrBlank() } }.mapNotNull { row ->
@@ -87,15 +87,15 @@ object HoldingsSheets {
         }
     }
 
-    private inline fun <reified E : Enum<E>> enumOrNull(raw: String?): E? =
+    internal inline fun <reified E : Enum<E>> enumOrNull(raw: String?): E? =
         enumValues<E>().firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) }
 
     /** Ô số có thể đọc ra "1500000", "1500000.0" hoặc "1.5E6". */
-    private fun long(raw: String?): Long? = raw?.trim()?.toBigDecimalOrNull()?.toLong()
+    internal fun long(raw: String?): Long? = raw?.trim()?.toBigDecimalOrNull()?.toLong()
 
-    private fun time(epochMillis: Long) = XlsxCell.Text(ExcelExporter.formatTime(epochMillis))
+    internal fun time(epochMillis: Long) = XlsxCell.Text(ExcelExporter.formatTime(epochMillis))
 
-    private fun parseTime(raw: String?): Long? = raw?.trim()?.takeIf(String::isNotEmpty)?.let {
+    internal fun parseTime(raw: String?): Long? = raw?.trim()?.takeIf(String::isNotEmpty)?.let {
         runCatching { LocalDateTime.parse(it, RecordColumns.TIME_FORMAT).atZone(RecordColumns.ZONE).toInstant().toEpochMilli() }.getOrNull()
     }
 }

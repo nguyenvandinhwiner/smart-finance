@@ -11,12 +11,15 @@ import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import vn.smartfinance.core.logging.AppLogger
+import vn.smartfinance.domain.repository.BudgetRepository
+import vn.smartfinance.domain.repository.CategoryRepository
 import vn.smartfinance.domain.repository.CloudSyncRepository
 import vn.smartfinance.domain.repository.ProfileRepository
 import vn.smartfinance.domain.repository.TransactionRepository
@@ -26,7 +29,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Tự đồng bộ Google Drive 15 phút sau khi có giao dịch mới (D109). Theo dõi "dấu" bảng giao dịch của hồ sơ đang dùng
+ * Tự đồng bộ Google Drive 15 phút sau khi có giao dịch mới (D109) hoặc đổi danh mục/ngân sách (D113). Theo dõi "dấu" bảng giao dịch của hồ sơ đang dùng
  * (mọi đường ghi: tay, thông báo, ảnh, AI, nhập file) trong tiến trình app — kể cả khi chỉ trình đọc thông báo đang chạy.
  * Các giao dịch trong 15 phút đó đi chung MỘT lượt tải lên; lượt chạy trong WorkManager nên còn sống khi app bị tắt.
  */
@@ -36,11 +39,18 @@ class DriveAutoSync @Inject constructor(
     private val profiles: ProfileRepository,
     private val transactions: TransactionRepository,
     private val cloud: CloudSyncRepository,
+    private val categories: CategoryRepository,
+    private val budgets: BudgetRepository,
 ) {
     fun start(scope: CoroutineScope) {
         scope.launch {
             profiles.observeActiveProfileId().filterNotNull().distinctUntilChanged().collectLatest { profileId ->
-                transactions.observeStamp(profileId).distinctUntilChanged().drop(1).collect {
+                // Danh mục (cả con) và ngân sách cũng nằm trong tệp sao lưu (D113) ⇒ đổi chúng cũng hẹn lượt đồng bộ.
+                combine(
+                    transactions.observeStamp(profileId),
+                    categories.observeCategories(profileId, includeHidden = true),
+                    budgets.observeBudgets(profileId),
+                ) { stamp, tree, plan -> Triple(stamp, tree, plan) }.distinctUntilChanged().drop(1).collect {
                     runCatching { if (cloud.observeSettings().first().autoSyncEnabled) schedule() }
                         .onFailure { AppLogger.w(TAG, "auto sync schedule failed", it) }
                 }

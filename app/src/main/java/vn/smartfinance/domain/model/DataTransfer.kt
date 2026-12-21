@@ -12,6 +12,10 @@ data class ImportReport(
     val restoredAccounts: Int = 0,
     /** Khoản đầu tư thêm từ sheet "Đầu Tư" (khoản đã có thì bỏ qua). */
     val restoredInvestments: Int = 0,
+    /** Danh mục thêm mới/đưa về đúng nhóm cha từ sheet "Danh Mục". */
+    val restoredCategories: Int = 0,
+    /** Ngân sách thêm/cập nhật từ sheet "Ngân Sách". */
+    val restoredBudgets: Int = 0,
 )
 
 /** Dòng không nhập được; chỉ chứa số dòng và lý do, không chứa nội dung giao dịch. */

@@ -4,6 +4,8 @@ import vn.smartfinance.core.common.AppResult
 import vn.smartfinance.data.io.DocumentStreams
 import vn.smartfinance.data.io.ioCall
 import vn.smartfinance.data.local.dao.AccountDao
+import vn.smartfinance.data.local.dao.BudgetDao
+import vn.smartfinance.data.local.dao.CategoryDao
 import vn.smartfinance.data.local.dao.InvestmentDao
 import vn.smartfinance.data.local.dao.TransactionDao
 import vn.smartfinance.domain.model.ImportReport
@@ -17,20 +19,29 @@ import javax.inject.Singleton
 /**
  * Sheet 1: mọi giao dịch CONFIRMED đúng 11 cột, `Thời Gian` dạng text như tệp gốc, `Số Tiền` định dạng `#,##0`.
  * Sheet 2–3: "Tài Khoản" và "Đầu Tư" ([HoldingsSheets], D98) để sao lưu/khôi phục được Tiết kiệm và Đầu tư.
+ * Sheet 4–5: "Danh Mục" (cây cha–con) và "Ngân Sách" ([PlanSheets], D113).
  */
 @Singleton
 class ExcelExporter @Inject constructor(
     private val dao: TransactionDao,
     private val accounts: AccountDao,
     private val investments: InvestmentDao,
+    private val categories: CategoryDao,
+    private val budgets: BudgetDao,
 ) {
 
     suspend fun export(profileId: Long, output: OutputStream): Int {
         val rows = dao.exportRows(profileId, TransactionStatus.CONFIRMED)
+        val tree = categories.getByProfile(profileId)
         val sheets = listOf(
             XlsxSheet(RecordColumns.SHEET_NAME, RecordColumns.ORDER, rows.asSequence().map(::toCells)),
             XlsxSheet(HoldingsSheets.ACCOUNTS, HoldingsSheets.ACCOUNT_HEADER, accounts.getByProfile(profileId).asSequence().map(HoldingsSheets::accountCells)),
             XlsxSheet(HoldingsSheets.INVESTMENTS, HoldingsSheets.INVESTMENT_HEADER, investments.getByProfile(profileId).asSequence().map(HoldingsSheets::investmentCells)),
+            XlsxSheet(PlanSheets.CATEGORIES, PlanSheets.CATEGORY_HEADER, PlanSheets.categoryRows(tree).asSequence().map(PlanSheets::categoryCells)),
+            XlsxSheet(
+                PlanSheets.BUDGETS, PlanSheets.BUDGET_HEADER,
+                PlanSheets.budgetRows(budgets.getByProfile(profileId), tree).asSequence().map(PlanSheets::budgetCells),
+            ),
         )
         XlsxWriter.write(output, sheets)
         return rows.size

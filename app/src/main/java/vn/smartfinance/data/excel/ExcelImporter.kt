@@ -18,7 +18,7 @@ import javax.inject.Singleton
 
 /**
  * Nhập `finance_assist_records.xlsx` vào một hồ sơ trong MỘT DB transaction: khôi phục sheet "Tài Khoản"/"Đầu Tư"
- * nếu có ([HoldingsRestorer]), tìm/tạo Ví theo tên, tìm/tạo Danh Mục theo tên (ưu tiên danh mục con), chống trùng bằng [DedupChecker].
+ * nếu có ([HoldingsRestorer]), sheet "Danh Mục"/"Ngân Sách" ([PlanRestorer]), tìm/tạo Ví theo tên, tìm/tạo Danh Mục theo tên (ưu tiên danh mục con), chống trùng bằng [DedupChecker].
  * Ném exception khi lỗi — [ExcelRepositoryImpl] bọc thành AppResult.
  */
 @Singleton
@@ -31,10 +31,14 @@ class ExcelImporter @Inject constructor(private val db: AppDatabase) {
         val savedAccounts = HoldingsSheets.find(sheets, HoldingsSheets.ACCOUNTS)?.let { HoldingsSheets.parseAccounts(it, profileId) }.orEmpty()
         val savedInvestments = HoldingsSheets.find(sheets, HoldingsSheets.INVESTMENTS)
             ?.let { HoldingsSheets.parseInvestments(it, profileId, now) }.orEmpty()
+        val savedCategories = HoldingsSheets.find(sheets, PlanSheets.CATEGORIES)?.let(PlanSheets::parseCategories).orEmpty()
+        val savedBudgets = HoldingsSheets.find(sheets, PlanSheets.BUDGETS)?.let { PlanSheets.parseBudgets(it, now) }.orEmpty()
         return db.withTransaction {
             val holdings = HoldingsRestorer(db)
             // Tài khoản trước: sổ tiết kiệm có đúng loại/lãi suất trước khi giao dịch được gắn vào.
             val restored = holdings.restoreAccounts(profileId, savedAccounts)
+            // Cây danh mục trước giao dịch: tên trong cột `Danh Mục` khớp đúng danh mục con thay vì tạo nhóm cha phẳng (D113).
+            val plan = PlanRestorer(db.categoryDao(), db.budgetDao()).restore(profileId, savedCategories, savedBudgets)
             val accounts = resolveAccounts(profileId, sheet.records.map { it.second.wallet })
             val categories = resolveCategories(profileId, sheet.records.map { it.second })
             val entities = sheet.records.map { (_, row) ->
@@ -50,6 +54,8 @@ class ExcelImporter @Inject constructor(private val db: AppDatabase) {
                 issues = sheet.issues,
                 restoredAccounts = restored.restored,
                 restoredInvestments = holdings.restoreInvestments(profileId, savedInvestments),
+                restoredCategories = plan.categories,
+                restoredBudgets = plan.budgets,
             )
         }
     }
