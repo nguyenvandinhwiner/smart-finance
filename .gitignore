@@ -17,3 +17,14 @@ finance_assist_records.xlsx
 
 # Cờ tạm của hook Claude (đánh dấu có sửa Kotlin)
 .claude/.kotlin-dirty
+
+# Dữ liệu cá nhân & bí mật — không bao giờ đưa lên GitHub công khai
+/*.png
+/*.jpg
+Screenshot*.png
+*.xlsx
+*.enc
+google-services.json
+client_secret*.json
+.env
+*.env

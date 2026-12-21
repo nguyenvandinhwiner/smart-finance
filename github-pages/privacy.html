@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chính sách quyền riêng tư – Smart Finance</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.svg" alt="Logo Smart Finance">
+    <div>
+      <h1>Chính sách quyền riêng tư</h1>
+      <p class="lead">Smart Finance · Cập nhật: 21/12/2026</p>
+    </div>
+  </header>
+
+  <h2>1. Tóm tắt</h2>
+  <p>Smart Finance là ứng dụng Android quản lý chi tiêu cá nhân, ưu tiên lưu dữ liệu trên máy.
+    Nhà phát triển <strong>không</strong> vận hành máy chủ, <strong>không</strong> thu thập, bán hay chia sẻ dữ liệu của bạn,
+    và không dùng quảng cáo hay công cụ theo dõi (analytics).</p>
+
+  <h2>2. Dữ liệu lưu trên thiết bị</h2>
+  <ul>
+    <li>Giao dịch, ví, danh mục, ngân sách, sổ nợ, đầu tư và hồ sơ được lưu trong cơ sở dữ liệu riêng của ứng dụng trên điện thoại.</li>
+    <li>Mật khẩu đăng nhập cục bộ được băm; API key và token được mã hoá bằng Android Keystore.</li>
+    <li>Cơ sở dữ liệu tài chính không được đưa vào bản sao lưu tự động của Android.</li>
+  </ul>
+
+  <h2>3. Quyền và dữ liệu ứng dụng đọc</h2>
+  <ul>
+    <li><strong>Đọc thông báo</strong> (nếu bạn cấp quyền): chỉ để nhận diện giao dịch từ thông báo của ứng dụng ngân hàng. Nội dung được xử lý trên máy.</li>
+    <li><strong>Ảnh</strong> (nếu bạn cấp quyền): để nhận dạng chữ (OCR) trên ảnh biên lai, xử lý ngay trên máy.</li>
+    <li><strong>Thông báo</strong>: để gửi lời nhắc ghi chép.</li>
+  </ul>
+
+  <h2>4. Google Drive và dữ liệu người dùng Google</h2>
+  <p>Chỉ khi bạn đăng nhập Google và bật đồng bộ, ứng dụng mới yêu cầu quyền
+    <code>https://www.googleapis.com/auth/drive.file</code>. Quyền này chỉ cho phép ứng dụng
+    tạo, đọc và cập nhật <strong>các tệp do chính ứng dụng tạo</strong> trong Drive của bạn
+    (tệp Excel giao dịch và tệp sao lưu). Ứng dụng không xem được các tệp khác trong Drive.</p>
+  <ul>
+    <li>Tệp được gửi thẳng từ điện thoại tới Google Drive của bạn, không qua máy chủ nào khác.</li>
+    <li>Tệp sao lưu toàn bộ dữ liệu được mã hoá AES-256-GCM bằng mật khẩu do bạn đặt trước khi tải lên.</li>
+    <li>Bạn có thể ngừng đồng bộ và thu hồi quyền bất cứ lúc nào tại
+      <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+  </ul>
+  <p>Việc Smart Finance sử dụng và chuyển giao thông tin nhận từ Google API tuân thủ
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Chính sách dữ liệu người dùng của Google API Services</a>,
+    bao gồm các yêu cầu về Sử dụng giới hạn (Limited Use). Dữ liệu từ Google không được dùng cho quảng cáo,
+    không được bán, và không được chuyển cho bên thứ ba.</p>
+
+  <h2>5. Dịch vụ bên ngoài tuỳ chọn</h2>
+  <ul>
+    <li><strong>AI (Gemini, Claude)</strong>: chỉ khi bạn tự nhập API key của mình. Trước khi gửi, ứng dụng che số tài khoản,
+      số thẻ, số dư, số điện thoại, email, số CCCD và tên người. Lịch sử giao dịch không được gửi đi. Dữ liệu gửi đi tuân theo chính sách của nhà cung cấp AI bạn chọn.</li>
+    <li><strong>Google Sheets qua Apps Script</strong>: chỉ khi bạn tự triển khai script và nhập địa chỉ webhook của mình; giao dịch được gửi tới bảng tính của chính bạn.</li>
+    <li><strong>Giá thị trường</strong> (VPS, VNDirect, CoinGecko): ứng dụng chỉ gửi mã chứng khoán/tiền số, không gửi số lượng, số tiền hay thông tin định danh.</li>
+    <li><strong>Kiểm tra cập nhật</strong>: ứng dụng gọi API công khai của GitHub để xem phiên bản mới, không gửi dữ liệu cá nhân.</li>
+  </ul>
+
+  <h2>6. Xoá dữ liệu</h2>
+  <p>Gỡ ứng dụng sẽ xoá dữ liệu trên máy. Tệp trên Google Drive do bạn sở hữu và có thể xoá trực tiếp trong Drive.</p>
+
+  <h2>7. Trẻ em</h2>
+  <p>Ứng dụng không dành cho trẻ em dưới 13 tuổi và không cố ý thu thập dữ liệu của trẻ em.</p>
+
+  <h2>8. Thay đổi và liên hệ</h2>
+  <p>Khi chính sách thay đổi, trang này sẽ được cập nhật kèm ngày sửa đổi. Nếu có câu hỏi, hãy liên hệ qua
+    email hỗ trợ hiển thị trên màn hình đăng nhập Google của ứng dụng, hoặc mở Issue trên kho GitHub chứa trang này.</p>
+
+  <section class="card">
+    <h2>Privacy Policy (English summary)</h2>
+    <ul>
+      <li>Smart Finance is local-first. The developer runs no servers and collects, sells or shares no user data. No ads or analytics.</li>
+      <li>Google Drive is used only if you enable sync, with the <code>drive.file</code> scope: the app can access only files it creates
+        (an Excel record file and an encrypted backup). Files go directly from your device to your own Drive.</li>
+      <li>Smart Finance's use and transfer of information received from Google APIs adheres to the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+        including the Limited Use requirements.</li>
+      <li>Optional AI features use your own API key; personal identifiers are masked before sending.</li>
+      <li>Revoke access anytime at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+        Uninstalling the app deletes on-device data.</li>
+    </ul>
+  </section>
+
+  <footer><a href="index.html">← Trang chủ Smart Finance</a></footer>
+</main>
+</body>
+</html>

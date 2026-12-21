@@ -50,6 +50,7 @@ import vn.smartfinance.ui.feature.data.DataScreen
 import vn.smartfinance.ui.feature.debt.DebtBookActions
 import vn.smartfinance.ui.feature.debt.DebtBookScreen
 import vn.smartfinance.ui.feature.fire.FireScreen
+import vn.smartfinance.ui.feature.guide.GuideScreen
 import vn.smartfinance.ui.feature.networth.NetWorthScreen
 import vn.smartfinance.ui.feature.report.StatsScreen
 import vn.smartfinance.ui.feature.home.HomeActions
@@ -105,6 +106,7 @@ private object Routes {
     const val STATS = "report/stats"
     const val SUGGEST = "more/suggest"
     const val SECURITY = "more/security"
+    const val GUIDE = "more/guide"
     const val REVIEW = "review"
     const val ACCOUNTS = "accounts/{${AccountsViewModel.ARG_TYPE}}"
     const val TX = "tx?${AddTransactionViewModel.ARG_ID}={${AddTransactionViewModel.ARG_ID}}" +
@@ -202,6 +204,7 @@ private fun androidx.navigation.NavGraphBuilder.mainGraph(nav: NavHostController
                 openSettings = { nav.navigate(Routes.SETTINGS) },
                 openData = { nav.navigate(Routes.DATA) },
                 openSecurity = { nav.navigate(Routes.SECURITY) },
+                openGuide = { nav.navigate(Routes.GUIDE) },
                 openBudget = { nav.navigate(Routes.BUDGET) },
                 openDebt = { nav.navigate(Routes.DEBT) }.takeIf { debtEnabled },
                 openFire = { nav.navigate(Routes.FIRE) }.takeIf { features.on(AppFeature.FIRE_TRACKER) },
@@ -211,6 +214,7 @@ private fun androidx.navigation.NavGraphBuilder.mainGraph(nav: NavHostController
     }
     composable(Routes.DATA) { DataScreen(onBack = back) }
     composable(Routes.SECURITY) { SecurityScreen(onBack = back) }
+    composable(Routes.GUIDE) { GuideScreen(onBack = back) }
     composable(Routes.SETTINGS) {
         SettingsScreen(
             onBack = back,

@@ -12,6 +12,13 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <!-- Android 11+: cần khai báo để tìm được bộ đọc văn bản (giọng đọc tiếng Việt ở màn Hướng dẫn, D111). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".SmartFinanceApp"
         android:allowBackup="false"

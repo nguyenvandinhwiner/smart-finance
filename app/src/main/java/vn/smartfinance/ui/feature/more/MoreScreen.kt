@@ -45,6 +45,7 @@ data class MoreActions(
     val openSettings: () -> Unit,
     val openData: () -> Unit,
     val openSecurity: () -> Unit,
+    val openGuide: () -> Unit,
     val openBudget: () -> Unit,
     val openDebt: (() -> Unit)?,
     val openFire: (() -> Unit)?,
@@ -75,6 +76,8 @@ fun MoreScreen(actions: MoreActions, viewModel: MoreViewModel = hiltViewModel())
         Entry("Bảo mật", if (account.pinEnabled) "Khoá mã PIN đang bật" else "Chưa đặt mã PIN cho app", actions.openSecurity)
         Entry("Dữ liệu", "Nhập/xuất Excel, Google Drive, sao lưu và khôi phục", actions.openData)
         Entry("Tuỳ chỉnh", "Bật/tắt tính năng, danh mục, AI, kiểm tra phiên bản mới", actions.openSettings)
+        Group("Trợ giúp")
+        Entry("Hướng dẫn sử dụng", "Cách dùng từng tính năng, có giọng đọc tiếng Việt", actions.openGuide)
     }
     message?.let { MessageDialog("Tài khoản Google", it, onDismiss = viewModel::dismissMessage) }
 }

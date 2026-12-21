@@ -136,7 +136,7 @@ object RecordRowMapper {
         return compact.replace(",", "").replace(".", "").toLongOrNull()
     }
 
-    /** "6150345022.0" (ô số) → "6150345022" để round-trip giữ nguyên mã gốc. */
+    /** "1234567890.0" (ô số) → "1234567890" để round-trip giữ nguyên mã gốc. */
     private fun normalizeCode(raw: String): String = raw.removeSuffix(".0")
 
     private fun String.isNumeric() = isNotEmpty() && all { it.isDigit() }
