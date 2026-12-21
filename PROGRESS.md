@@ -20,7 +20,7 @@
 
 ## Phiên làm việc hiện tại
 - **Đã làm (2026-12-21, tiếp) — Phát hành 1.0.1 (versionCode 3) trên GitHub Releases:**
-  - Tạo khoá ký release `smartfinance-release.jks` (alias `smartfinance`, SHA-1 `FC:3D:E5:1A:…:8D:E4`; `.jks` + `keystore.properties` đã .gitignore). Thêm OAuth Client Android thứ 2 "Smart Finance (release)" cho SHA-1 này (client cũ giữ SHA-1 debug).
+  - Tạo khoá ký release `smartfinance-release.jks` (alias `smartfinance`, SHA-1 `60:17:A5:F5:…:2A:1E`; khoá đầu (mật khẩu yếu) đã huỷ trước khi phát hành, tạo lại với mật khẩu mạnh; `.jks` + `keystore.properties` đã .gitignore). Thêm OAuth Client Android thứ 2 "Smart Finance (release)" cho SHA-1 này (client cũ giữ SHA-1 debug).
   - `smartfinance.updateRepo=nguyenvandinhwiner/smart-finance`; thêm `README.md` (giới thiệu, link tải, cài đặt, quyền riêng tư).
   - `testDebugUnitTest` PASS · `assembleRelease` BUILD SUCCESSFUL, APK ký đúng khoá release (apksigner) ⇒ `release/SmartFinance-1.0.1.apk` (~44 MB, không commit).
   - Lưu ý: máy đang cài bản debug không cài đè được bản release ⇒ sao lưu Drive → gỡ → cài → khôi phục.
