@@ -7,7 +7,7 @@
 > 4. Thêm mọi quyết định kỹ thuật mới vào bảng **Quyết định kỹ thuật**.
 > Một bước chỉ được tích `[x]` khi cả hai lệnh Gradle đều thành công (xem `CLAUDE.md` §4).
 
-## Trạng thái hiện tại: Hoàn tất 7/7 bước + nâng cấp "Giá tự cập nhật & Gợi ý cắt giảm" + giao diện "Polymer", khoá PIN, đổi tài khoản Google, báo cáo tháng, đăng nhập nhiều tài khoản (D99), Gợi ý thông minh AI (D100), đồng bộ Google Sheets qua Webhook (D105) — bản 1.0.1 (versionCode 3), DB Room v6
+## Trạng thái hiện tại: Hoàn tất 7/7 bước + nâng cấp "Giá tự cập nhật & Gợi ý cắt giảm" + giao diện "Polymer", khoá PIN, đổi tài khoản Google, báo cáo tháng, đăng nhập nhiều tài khoản (D99), Gợi ý thông minh AI (D100), đồng bộ Google Sheets qua Webhook (D105) — sao lưu danh mục con + ngân sách (D113) — bản 1.0.2 (versionCode 4), DB Room v6
 
 ## Lộ trình 7 bước
 - [x] **Bước 1:** Khởi tạo khung dự án Kotlin + Compose + Hilt + Room DB (Multi-Profile, Danh mục 2 cấp, Feature Flags, `default_categories.json`).
@@ -19,6 +19,7 @@
 - [x] **Bước 7:** Module Đầu Tư (Chứng khoán, Tiết kiệm, Vàng, BTC) + FIRE Tracker + AI Financial Chat (đã gỡ, D94) + In-App Updater.
 
 ## Phiên làm việc hiện tại
+- **Đã làm (2026-12-22, tiếp) — Build bản 1.0.2 (versionCode 4):** gồm sửa D113. `testDebugUnitTest` PASS · `assembleRelease` PASS 2026-12-22; APK ký bằng khoá release (SHA-1 `60:17:A5:F5:…:2A:1E`), `app/build/outputs/apk/release/SmartFinance-1.0.2.apk` (~44 MB). **Việc tiếp theo:** commit đổi phiên bản, tạo GitHub Release `v1.0.2` để app tự báo bản mới.
 - **Đã làm (2026-12-22) — Sửa mất danh mục con + sao lưu ngân sách/danh mục (D113):**
   - Nguyên nhân: app không có lệnh xoá danh mục; nhưng tệp sao lưu Excel/Drive chỉ chứa giao dịch + ví + đầu tư. Khi khôi phục (cài lại, đổi máy, tài khoản mới) cây danh mục không được dựng lại: danh mục con không có giao dịch biến mất, danh mục con có giao dịch bị tạo thành nhóm cha phẳng; ngân sách mất hết.
   - Thêm sheet "Danh Mục" (Tên, Nhóm Cha, Loại, Màu, Biểu Tượng, Ẩn, Thứ Tự) và "Ngân Sách" (Danh Mục, Nhóm Cha, Hạn Mức, Kỳ, Bắt Đầu, Cộng Dồn): `data/excel/PlanSheets.kt`; khôi phục `PlanRestorer.kt` chạy trước khi gắn giao dịch vào danh mục, chỉ thêm/sửa, không xoá; danh mục từng bị làm phẳng được chuyển lại vào đúng nhóm cha; nhập lại nhiều lần không nhân đôi. Báo cáo nhập hiện số danh mục/ngân sách được khôi phục.
